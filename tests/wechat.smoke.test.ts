@@ -1,0 +1,140 @@
+// 微信端冒烟测试：在 Node 里用模拟的 wx 与假 Canvas 运行真正打包出来的 game.js。
+// 注意：这不是真实微信环境，不能代替开发者工具/真机验证。
+import { describe, it, expect, beforeAll } from 'vitest';
+import { build } from 'esbuild';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { importSave } from '../src/core/save';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+let code = '';
+beforeAll(async () => {
+  const r = await build({ entryPoints: [join(root, 'src/wechat/game.ts')], bundle: true, format: 'iife', platform: 'neutral', target: 'es2017', write: false, minify: true, charset: 'utf8' });
+  code = r.outputFiles[0].text;
+});
+
+function fakeCtx(): CanvasRenderingContext2D {
+  const grad = { addColorStop() { /* 空 */ } };
+  const state: Record<string, unknown> = { font: '12px sans-serif' };
+  const calls = { fillText: 0, total: 0 };
+  const target: Record<string, unknown> = {
+    measureText: (s: string) => ({ width: String(s).length * 9 }),
+    createLinearGradient: () => grad, createRadialGradient: () => grad,
+  };
+  const p = new Proxy(target, {
+    get(t, k: string) {
+      if (k in t) return t[k];
+      if (k in state) return state[k];
+      if (k === '__calls') return calls;
+      return (..._a: unknown[]) => { calls.total++; if (k === 'fillText') calls.fillText++; };
+    },
+    set(_t, k: string, v) { state[k] = v; return true; },
+  });
+  return p as unknown as CanvasRenderingContext2D;
+}
+
+function env() {
+  const storage = new Map<string, string>();
+  const handlers: Record<string, ((e: unknown) => void)[]> = { start: [], move: [], end: [], cancel: [], show: [], hide: [] };
+  const frames: ((t: number) => void)[] = [];
+  const written: string[] = [];
+  const clip = { text: '' };
+  const ctx = fakeCtx();
+  const canvas = { width: 0, height: 0, getContext: () => ctx };
+  const wx = {
+    createCanvas: () => canvas,
+    getWindowInfo: () => ({ windowWidth: 390, windowHeight: 844, pixelRatio: 3, safeArea: { top: 47, bottom: 810, left: 0, right: 390, height: 763 } }),
+    getSystemInfoSync: () => ({ windowWidth: 390, windowHeight: 844, pixelRatio: 3 }),
+    getMenuButtonBoundingClientRect: () => ({ top: 48, bottom: 80, left: 300, right: 387, width: 87, height: 32 }),
+    onTouchStart: (cb: (e: unknown) => void) => handlers.start.push(cb),
+    onTouchMove: (cb: (e: unknown) => void) => handlers.move.push(cb),
+    onTouchEnd: (cb: (e: unknown) => void) => handlers.end.push(cb),
+    onTouchCancel: (cb: (e: unknown) => void) => handlers.cancel.push(cb),
+    onShow: (cb: (e: unknown) => void) => handlers.show.push(cb),
+    onHide: (cb: (e: unknown) => void) => handlers.hide.push(cb),
+    getStorageSync: (k: string) => storage.get(k) ?? '',
+    setStorageSync: (k: string, v: string) => { storage.set(k, v); },
+    removeStorageSync: (k: string) => { storage.delete(k); },
+    setClipboardData: (o: { data: string; success?: () => void }) => { clip.text = o.data; o.success?.(); },
+    getClipboardData: (o: { success?: (r: { data: string }) => void }) => o.success?.({ data: clip.text }),
+    createInnerAudioContext: () => ({ src: '', loop: false, volume: 1, play() { /* 空 */ }, pause() { /* 空 */ }, stop() { /* 空 */ }, seek() { /* 空 */ }, destroy() { /* 空 */ }, onError() { /* 空 */ } }),
+    getFileSystemManager: () => ({ writeFile: (o: { filePath: string; data: ArrayBuffer; success?: () => void }) => { written.push(o.filePath); expect(o.data.byteLength).toBeGreaterThan(44); o.success?.(); } }),
+    env: { USER_DATA_PATH: 'wxfile://usr' },
+  };
+  const g: Record<string, unknown> = {};
+  const sandbox: Record<string, unknown> = {
+    wx, GameGlobal: g, requestAnimationFrame: (cb: (t: number) => void) => { frames.push(cb); return frames.length; },
+    setTimeout: (cb: () => void) => { cb(); return 1; }, clearTimeout: () => undefined, Date, Math, JSON, console, Promise, Map, Set, WeakMap, Uint8Array, Float32Array, ArrayBuffer, DataView, Object, Array, String, Number, Error, RangeError, TypeError, Symbol, parseFloat, parseInt, isNaN, Infinity, NaN, undefined,
+  };
+  sandbox.globalThis = sandbox;
+  return { sandbox, g, storage, handlers, frames, written, clip, ctx };
+}
+
+describe('微信小游戏冒烟（模拟 wx）', () => {
+  it('打包出的 game.js 能启动、响应触摸、遍历各界面、存读档、前后台切换', async () => {
+    const e = env();
+    vm.createContext(e.sandbox);
+    vm.runInContext(code, e.sandbox);
+    let now = 0;
+    const tick = (n = 3) => { for (let i = 0; i < n; i++) { now += 33; const f = e.frames.splice(0); for (const cb of f) cb(now); } };
+    tick();
+    const q = e.g.__qinghe as { buttons(): { id: string; label: string; cx: number; cy: number }[]; state(): { mode: string; chapter: number; plots: { cleared: boolean }[]; coin: number } | null; scene(): string; advance(n: number): void };
+    const tap = (key: string) => {
+      const b = q.buttons().find((x) => x.id === key || x.label === key);
+      if (!b) throw new Error(`没有按钮 ${key}：${q.buttons().map((x) => x.label).join('|')}`);
+      const t = { clientX: b.cx, clientY: b.cy, identifier: 0 };
+      e.handlers.start.forEach((h) => h({ touches: [t], changedTouches: [t] }));
+      tick(1);
+      e.handlers.end.forEach((h) => h({ touches: [], changedTouches: [t] }));
+      tick(2);
+    };
+    expect(q.scene()).toBe('title');
+    expect(q.buttons().some((b) => b.id === 'title:new-formal')).toBe(true);
+    tap('title:new-formal');
+    expect(q.scene()).toBe('game');
+    for (let i = 0; i < 4; i++) { if (q.buttons().some((b) => b.id === 'story:next')) tap('story:next'); }
+    tap('choice:go');
+    tap('plot:0'); tap('farm:reclaim');
+    expect(q.state()!.plots[0].cleared).toBe(true);
+    // 顶栏让开了右上角的胶囊按钮：任何 HUD 按钮都在胶囊下方
+    const hud = q.buttons().find((b) => b.id === 'hud:pause')!;
+    expect(hud.cy).toBeGreaterThan(80);
+    for (const tab of ['tab:town', 'tab:people', 'tab:market', 'tab:quest', 'tab:more', 'tab:farm']) tap(tab);
+    tap('tab:quest'); tap('qtab:1'); tap('qtab:2'); tap('qtab:0');
+    tap('tab:more'); tap('more:save');
+    const saved = [...e.storage.entries()].find(([k]) => k === 'qinghe:save:formal');
+    expect(saved?.[1].startsWith('QHD1:')).toBe(true);
+    tap('more:export');
+    await Promise.resolve();
+    expect(e.clip.text.startsWith('QHD1:')).toBe(true);
+    // 前后台
+    e.handlers.hide.forEach((h) => h({}));
+    const before = [...e.storage.values()].length;
+    e.handlers.show.forEach((h) => h({}));
+    tick(5);
+    expect(before).toBeGreaterThan(0);
+    // 体验模式：独立槽位，面板可用
+    tap('more:title'); tick(2);
+    tap('title:new-trial');
+    for (let i = 0; i < 4; i++) { if (q.buttons().some((b) => b.id === 'story:next')) tap('story:next'); }
+    tap('choice:go');
+    expect(q.state()!.mode).toBe('trial');
+    tap('tab:more'); tap('more:trial'); tap('trial:all');
+    expect(q.state()!.coin).toBeGreaterThan(1e6);
+    expect(e.storage.has('qinghe:save:trial')).toBe(true);
+    expect(importSave(e.storage.get('qinghe:save:formal')!).mode).toBe('formal'); // 体验局不动正式槽
+    expect(importSave(e.storage.get('qinghe:save:formal')!).coin).toBe(importSave(saved![1]).coin);
+    // 绘制确实发生了
+    expect((e.ctx as unknown as { __calls: { fillText: number } }).__calls.fillText).toBeGreaterThan(100);
+    // 音频文件被写出（WAV）
+    expect(e.written.length).toBeGreaterThan(0);
+    expect(e.written.every((p) => p.startsWith('wxfile://usr/qh_'))).toBe(true);
+  });
+  it('主包体积远小于官方 4MB 限制', () => {
+    expect(code.length).toBeLessThan(2 * 1024 * 1024);
+  });
+  it('打包产物里没有 DOM 依赖', () => {
+    expect(code).not.toMatch(/document\.|window\.|localStorage/);
+  });
+});

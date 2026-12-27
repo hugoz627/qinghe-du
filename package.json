@@ -14,7 +14,8 @@
     "build": "npm run build:web && npm run build:single && npm run build:wechat",
     "gen:lunar": "node scripts/gen-lunar-table.mjs",
     "test:e2e": "playwright test",
-    "check": "npm run typecheck && npm test && npm run build && npm run test:e2e"
+    "check": "npm run typecheck && npm test && npm run build && npm run test:e2e && npm run scan",
+    "scan": "node scripts/scan.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

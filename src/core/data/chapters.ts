@@ -25,9 +25,9 @@ export const CHAPTERS: ChapterDef[] = [
     ],
     objectives: [
       { id: 'o1', text: '开垦 8 块田', kind: 'plots', n: 8 },
-      { id: 'o2', text: '累计收获 45 份粮菜', kind: 'harvest', n: 45 },
+      { id: 'o2', text: '累计收获 36 份粮菜', kind: 'harvest', n: 36 },
       { id: 'o3', text: '再起一间住宅（共 2 间）', kind: 'build', n: 2, building: 'house' },
-      { id: 'o4', text: '仓中口粮折合 40 份以上', kind: 'food', n: 40 },
+      { id: 'o4', text: '仓中口粮折合 30 份以上', kind: 'food', n: 30 },
       { id: 'o5', text: '镇上人口达到 12', kind: 'pop', n: 12 },
     ],
     finale: {
