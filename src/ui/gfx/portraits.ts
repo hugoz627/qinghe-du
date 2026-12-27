@@ -58,6 +58,7 @@ function shrink(im: Img, w: number, h: number): Img {
     const nw = Math.ceil(cw / 2), nh = Math.ceil(ch / 2), cv = newCanvas(nw, nh);
     if (!cv) break;
     const c = cv.getContext('2d')!;
+    c.imageSmoothingEnabled = true; (c as unknown as { imageSmoothingQuality: string }).imageSmoothingQuality = 'high';
     c.drawImage(cur, 0, 0, nw, nh);
     cur = cv as unknown as Img; cw = nw; ch = nh;
   }
@@ -65,14 +66,20 @@ function shrink(im: Img, w: number, h: number): Img {
 }
 const q8 = (v: number) => Math.max(8, Math.round(v / 8) * 8);
 
-export interface DrawOpts { flip?: boolean; sx?: number; sy?: number; rot?: number; alpha?: number; foot?: [number, number] }
+export interface DrawOpts { flip?: boolean; sx?: number; sy?: number; rot?: number; alpha?: number; foot?: [number, number]; /** 提亮：缩小后的小人容易发暗，烘焙时叠一层暖白（0~0.3） */ lift?: number }
 /** 把一张图按"脚底锚点"画在 (x,y)，高 h（逻辑像素）。内部缓存缩好的图。返回是否画了。 */
 export function drawArt(p: Pen, id: string, path: string | undefined, x: number, y: number, h: number, px: number, o: DrawOpts = {}): boolean {
   const a = manifest[id], im = getImage(path);
   if (!a || !im || !path) return false;
   const th = q8(h), tw = Math.round(th * im.width / im.height);
   const fx = (o.foot ?? a.foot)[0], fy = (o.foot ?? a.foot)[1];
-  const spr = sprite(`art:${id}:${path}:${th}`, tw, th, tw * fx, th * fy, px, (pp) => { pp.c.drawImage(shrink(im, tw * px, th * px), -tw * fx, -th * fy, tw, th); }, false);
+  const lift = o.lift ?? 0;
+  const spr = sprite(`art:${id}:${path}:${th}:${lift}`, tw, th, tw * fx, th * fy, px, (pp) => {
+    const cc = pp.c;
+    cc.imageSmoothingEnabled = true; (cc as unknown as { imageSmoothingQuality: string }).imageSmoothingQuality = 'high';
+    cc.drawImage(shrink(im, tw * px, th * px), -tw * fx, -th * fy, tw, th);
+    if (lift > 0) { cc.globalCompositeOperation = 'source-atop'; cc.fillStyle = `rgba(255,246,226,${lift})`; cc.fillRect(-tw * fx, -th * fy, tw, th); cc.globalCompositeOperation = 'source-over'; }
+  }, false);
   if (!spr.canvas) return false;
   const c = p.c, k = h / th, flip = (o.flip ?? false) !== (a.faces === 'left');
   c.save();

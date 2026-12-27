@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { advance, click, clickScroll, dismissStories, has, skipIntro, state } from './helpers';
+import { advance, buttons, click, clickScroll, dismissStories, has, skipIntro, state } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
@@ -127,4 +127,26 @@ test('春节：体验模式可开启并逐日跳转，小玩法可完成且奖�
   await click(page, 'popup:close0');
   st = await state(page);
   expect(st.trial.festivalDate).not.toBeNull();
+});
+
+test('小镇：点居民认出是谁并打开详情；剧情对话里说话的人站在场景里', async ({ page }) => {
+  await click(page, 'title:new-formal'); await skipIntro(page);
+  await page.evaluate(() => { (window as unknown as { __qinghe: { app: { paused: boolean } } }).__qinghe.app.paused = true; });
+  await click(page, 'tab:town');
+  // 居民在走动：按钮位置每帧在变，点之前现取
+  await page.waitForTimeout(400);
+  const folk = (await buttons(page)).find((b) => b.id.startsWith('folk:'));
+  expect(folk).toBeTruthy();
+  await click(page, folk!.id);
+  expect(await has(page, 'popup:close0')).toBe(true);             // 详情弹窗打开了
+  await click(page, 'popup:close0');
+  // 剧情：田伯说话，背景是田，人物是立绘（缺图时是代码画的人），卡片按钮可点
+  await page.evaluate(() => {
+    const a = (window as unknown as { __qinghe: { app: { openStory(d: unknown, r: () => string): void } } }).__qinghe.app;
+    a.openStory({ id: 'tianbo_demo', title: '田埂', pages: ['田伯蹲在田埂上看苗。'], choices: [{ id: 'ok', label: '好', effects: [], result: '' }] }, () => '');
+  });
+  await page.waitForTimeout(300);
+  expect(await has(page, 'choice:ok')).toBe(true);
+  await page.screenshot({ path: 'test-results/story-scene.png' });
+  await click(page, 'choice:ok');
 });

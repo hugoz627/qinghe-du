@@ -128,8 +128,11 @@ export class Pen {
     return g;
   }
   /** 墨线：细的主线 + 极淡的宽"洇边" + 断续加粗的一道（笔压的浓淡变化）。classic 风格下就是一条均匀线。 */
+  /** 局部减细墨线（树、菜畦这类远景小品用），fn 里画的线宽乘 k */
+  withInk(k: number, fn: () => void): void { const o = this.k; this.k = o * k; try { fn(); } finally { this.k = o; } }
+  private k = 1;
   private ink(line: Paint, w: number): void {
-    const c = this.c;
+    const c = this.c; w *= this.k;
     if (STYLE !== 'water') { c.strokeStyle = line; c.lineWidth = w; c.stroke(); return; }
     const col = typeof line === 'string' ? soft2(line) : line, ga = c.globalAlpha;
     if (w >= 1.9) { c.strokeStyle = col; c.lineWidth = w * 1.45; c.globalAlpha = ga * 0.1; c.stroke(); }

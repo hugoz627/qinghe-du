@@ -41,11 +41,14 @@ function env() {
   const handlers: Record<string, ((e: unknown) => void)[]> = { start: [], move: [], end: [], cancel: [], show: [], hide: [] };
   const frames: ((t: number) => void)[] = [];
   const written: string[] = [];
+  const imgs: string[] = [], pkgs: string[] = [];
   const clip = { text: '' };
   const ctx = fakeCtx();
   const canvas = { width: 0, height: 0, getContext: () => ctx };
   const wx = {
     createCanvas: () => canvas,
+    createImage: () => { const im: Record<string, unknown> = { width: 100, height: 160 }; Object.defineProperty(im, 'src', { set(v: string) { imgs.push(v); (im.onload as () => void)?.(); } }); return im; },
+    loadSubpackage: (o: { name: string; success?: () => void }) => { pkgs.push(o.name); o.success?.(); return {}; },
     getWindowInfo: () => ({ windowWidth: 390, windowHeight: 844, pixelRatio: 3, safeArea: { top: 47, bottom: 810, left: 0, right: 390, height: 763 } }),
     getSystemInfoSync: () => ({ windowWidth: 390, windowHeight: 844, pixelRatio: 3 }),
     getMenuButtonBoundingClientRect: () => ({ top: 48, bottom: 80, left: 300, right: 387, width: 87, height: 32 }),
@@ -70,7 +73,7 @@ function env() {
     setTimeout: (cb: () => void) => { cb(); return 1; }, clearTimeout: () => undefined, Date, Math, JSON, console, Promise, Map, Set, WeakMap, Uint8Array, Float32Array, ArrayBuffer, DataView, Object, Array, String, Number, Error, RangeError, TypeError, Symbol, parseFloat, parseInt, isNaN, Infinity, NaN, undefined,
   };
   sandbox.globalThis = sandbox;
-  return { sandbox, g, storage, handlers, frames, written, clip, ctx };
+  return { sandbox, g, storage, handlers, frames, written, clip, ctx, imgs, pkgs };
 }
 
 describe('微信小游戏冒烟（模拟 wx）', () => {
@@ -154,6 +157,24 @@ describe('微信小游戏冒烟（模拟 wx）', () => {
     // 音频文件被写出（WAV）
     expect(e.written.length).toBeGreaterThan(0);
     expect(e.written.every((p) => p.startsWith('wxfile://usr/qh_'))).toBe(true);
+  });
+  it('带插画的微信包：先加载分包再加载图，图路径带分包根目录；缺图时不加载', async () => {
+    const manifest = { people: { tianbo: { full: 'tianbo/full.png', bust: 'tianbo/bust.png', map: { idle: ['tianbo/map-idle.png'], walk: ['tianbo/w1.png', 'tianbo/w2.png'] } } } };
+    const r = await build({ entryPoints: [join(root, 'src/wechat/game.ts')], bundle: true, format: 'iife', platform: 'neutral', target: 'es2017', write: false, minify: true, charset: 'utf8', define: { __QH_ART__: JSON.stringify({ manifest, root: 'art/', pkg: 'art' }) } });
+    const e = env();
+    vm.createContext(e.sandbox); vm.runInContext(r.outputFiles[0].text, e.sandbox);
+    let now = 0; const tick = (n = 3) => { for (let i = 0; i < n; i++) { now += 33; for (const cb of e.frames.splice(0)) cb(now); } };
+    const q = e.g.__qinghe as { buttons(): { id: string; cx: number; cy: number }[] };
+    tick();
+    const tap = (key: string) => { const b = q.buttons().find((x) => x.id === key)!; const t = { clientX: b.cx, clientY: b.cy, identifier: 0 }; e.handlers.start.forEach((h) => h({ touches: [t], changedTouches: [t] })); tick(1); e.handlers.end.forEach((h) => h({ touches: [], changedTouches: [t] })); tick(2); };
+    tap('title:new-formal');
+    for (let i = 0; i < 4; i++) if (q.buttons().some((b) => b.id === 'story:next')) tap('story:next');
+    tap('choice:go'); tap('tab:town'); tick(6);
+    for (let i = 0; i < 4; i++) { await new Promise((res) => setImmediate(res)); tick(4); }   // 图是异步加载的：让出事件循环再画
+    expect(e.pkgs).toEqual(['art']);
+    expect(e.imgs.length).toBeGreaterThan(0);
+    expect(e.imgs.every((p) => p.startsWith('art/tianbo/'))).toBe(true);   // 清单里只有田伯；别人缺图不去加载
+    expect(new Set(e.imgs).size).toBe(e.imgs.length);                        // 每张图只加载一次
   });
   it('主包体积远小于官方 4MB 限制', () => {
     expect(code.length).toBeLessThan(2 * 1024 * 1024);

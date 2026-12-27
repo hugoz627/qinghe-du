@@ -13,6 +13,7 @@ import { GOLD } from '../gfx/palette';
 import { drawPortraitCard } from '../gfx/people';
 import { C, type Rect, type Ui } from '../ui';
 import { openTile } from './town';
+import { openResident } from './people';
 import { paperPanel } from './widgets';
 
 export function drawSidePanel(app: App, ui: Ui, r: Rect): void {
@@ -70,7 +71,7 @@ export function drawSidePanel(app: App, ui: Ui, r: Rect): void {
       p.text(q.name, x + 74, yy + 24, 15, INK, undefined, 0, 'left', 900);
       p.text(rs.post ? postName(rs.post) : '歇着', x + 74, yy + 46, 12, rs.post ? C.greenD : C.ink3, undefined, 0, 'left', 700);
       p.text(`${q.title} · ${rs.level} 级`, x + 74, yy + 62, 10.5, C.ink3, undefined, 0, 'left', 600);
-      if (ui.hit('res:' + q.id, q.name, x, yy, cw, chH)) { app.tab = 'people'; app.sfx('tap'); }
+      if (ui.hit('res:' + q.id, q.name, x, yy, cw, chH)) { app.sfx('tap'); openResident(app, q.id); }
     });
     todoChips(app, ui, p, { ix, iw, py, ph, rows });
     return;
@@ -82,7 +83,7 @@ export function drawSidePanel(app: App, ui: Ui, r: Rect): void {
     p.text(q.name.length > 3 ? q.name.slice(0, 3) : q.name, x + cw / 2, yy + cw + 12, 11, INK, undefined, 0, 'center', 900);
     const rs = st.residents[q.id];
     p.text(rs.post ? postName(rs.post) : '歇着', x + cw / 2, yy + cw + 26, 9.5, rs.post ? C.greenD : C.ink3, undefined, 0, 'center', 700);
-    if (ui.hit('res:' + q.id, q.name, x, yy - 6, cw, cw + 40)) { app.tab = 'people'; app.sfx('tap'); }
+    if (ui.hit('res:' + q.id, q.name, x, yy - 6, cw, cw + 40)) { app.sfx('tap'); openResident(app, q.id); }
   });
   todoChips(app, ui, p, { ix, iw, py, ph, rows });
 }

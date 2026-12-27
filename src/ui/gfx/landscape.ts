@@ -65,7 +65,8 @@ export function ripple(p: Pen, x: number, y: number, t: number, e: Env): void {
 }
 
 // ------------------------------------------------------------------ 树
-export function tree(p: Pen, x: number, y: number, s: number, kind: number, e: Env, seed: number, t = 0): void {
+export function tree(p: Pen, x: number, y: number, s: number, kind: number, e: Env, seed: number, t = 0): void { p.withInk(0.58, () => tree0(p, x, y, s, kind, e, seed, t)); }
+function tree0(p: Pen, x: number, y: number, s: number, kind: number, e: Env, seed: number, t: number): void {
   const se = pal(e);
   const sway = Math.sin(t * 1.1 + seed) * 1.2;
   p.at(x, y, s, () => {

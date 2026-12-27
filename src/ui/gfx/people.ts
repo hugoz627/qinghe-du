@@ -4,7 +4,8 @@
 import { INK, Pen, tone, tracePath } from './pen';
 import { GOLD, RED, WOOD } from './palette';
 import { blit, sprite } from './cache';
-import { bustPath, drawArt, fullPath, getImage, hasMap, mapFrames } from './portraits';
+import { walkPhase } from './artManifest';
+import { bustPath, drawArt, fullPath, getImage, hasMap, mapFrames, personArt } from './portraits';
 
 export type Pose = 'idle' | 'walk' | 'work' | 'rest';
 export type Expr = 'calm' | 'smile' | 'stern' | 'sad' | 'kind' | 'sly' | 'bright' | 'joy';
@@ -59,7 +60,7 @@ export const LOOKS: Record<string, Look> = {
     brow: 2.8, browTilt: 0.12, nose: 1.2, mouthW: 3.6, hairStyle: 'futou', garb: 'long', prop: 'scroll', bg: ['#d6ece6', '#9cccc2'] },
 };
 
-export interface FigOpts { pose: Pose; t: number; dir: number; expr?: Expr; prop?: boolean; seed?: number; blink?: boolean; /** -1..1：朝向的连续值，用于转身（绝对值小于 1 时人被横向压扁）；不给则按 dir */ facing?: number }
+export interface FigOpts { pose: Pose; t: number; dir: number; expr?: Expr; prop?: boolean; seed?: number; blink?: boolean; /** 走过的路程（逻辑像素）：给了就按路程换帧，脚不滑 */ step?: number; /** -1..1：朝向的连续值，用于转身（绝对值小于 1 时人被横向压扁）；不给则按 dir */ facing?: number }
 const clampN = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 let figPx = 2;
@@ -75,7 +76,7 @@ export function drawFigure(p: Pen, id: string, x: number, y: number, h: number, 
   const facing = o.facing ?? o.dir, dir = facing < 0 ? -1 : 1, squash = o.facing === undefined ? 1 : Math.max(0.05, Math.min(1, Math.abs(o.facing)));
   const c = p.c;
   if (squash < 1) { c.save(); c.translate(x, 0); c.scale(squash, 1); c.translate(-x, 0); }
-  p.shadow(x, y + 1, h * 0.27 * (0.8 + look.sw / 40), 0.3);
+  p.shadow(x, y + 1, h * 0.3 * (0.8 + look.sw / 40), 0.34);
   if (!drawFigureArt(p, id, x, y, h, { ...o, dir, expr })) {
     const px = clampN(1.4 + s * 1.3, 1.5, 3.2);
     const U = px / s / 3;
@@ -97,21 +98,31 @@ function drawFigureArt(p: Pen, id: string, x: number, y: number, h: number, o: F
     const fp = fullPath(id, o.expr);
     if (getImage(fp)) { const br = Math.sin(t * 1.6 + seed); return drawArt(p, id, fp, x, y, h, figPx, { flip, sy: 1 + 0.01 * br, sx: 1 - 0.005 * br }); }
   }
+  const art = personArt(id);
+  if (!art) return false;
   const pose = o.pose;
   // 地图小人：有专门的动作帧就用；还没有时，用全身立绘缩小凑数（走路有起伏、干活有摆动，转身照常）
   const fpath = fullPath(id, o.expr);
-  const frames = hasMap(id) ? mapFrames(id, pose) : fpath ? [fpath] : undefined;
+  const mapped = hasMap(id), frames = mapped ? mapFrames(id, pose) : fpath ? [fpath] : undefined;
   if (!frames) return false;
-  if (!hasMap(id) && !getImage(fpath)) return false;
-  const rate = pose === 'walk' ? 8.5 : pose === 'work' ? 5.2 : 1.5;
-  const ph = t * rate + seed, c1 = Math.cos(ph), s1 = Math.sin(ph);
-  const N = frames.length, idx = N === 1 ? 0 : Math.floor((((ph % TAU) + TAU) % TAU) / TAU * N) % N;
-  const dir = flip ? -1 : 1;
-  let dy = 0, rot = 0, sx = 1, sy = 1;
-  if (pose === 'walk') { dy = -Math.abs(s1) * h * 0.045; rot = s1 * 0.04 * dir; sy = 1 + 0.03 * c1 * c1 - 0.012; sx = 1 - 0.015 * c1 * c1; }
-  else if (pose === 'work') { if (N === 1) { rot = s1 * 0.075 * dir; sy = 1 - 0.03 * Math.max(0, s1); dy = 0; } else { dy = -Math.abs(s1) * h * 0.012; } }
-  else { const br = Math.sin(t * 1.6 + seed); sy = 1 + 0.012 * br; sx = 1 - 0.006 * br; }
-  return drawArt(p, id, frames[idx], x, y + dy, h, figPx, { flip, rot, sx, sy });
+  if (!mapped && !getImage(fpath)) return false;
+  const hh = mapped ? h * art.mapScale : h, dir = flip ? -1 : 1, lift = 0.13;
+  let dy = 0, rot = 0, sx = 1, sy = 1, idx = 0;
+  const N = frames.length;
+  if (pose === 'walk' && o.step !== undefined) {
+    // 步频跟着走过的路程：每 0.2 倍身高换一个半步，脚不滑。跨步—交错交替，交错时身体最高。
+    const wp = walkPhase(o.step, h, N), sp = Math.max(0, o.step) / (0.2 * h), fr = wp.frac;
+    idx = wp.idx;
+    dy = -Math.sin(Math.PI * fr) * h * (idx % 2 ? 0.04 : 0.022); rot = Math.sin(Math.PI * sp) * 0.012 * dir;
+  } else {
+    const rate = pose === 'walk' ? 8.5 : pose === 'work' ? 5.2 : 1.5;
+    const ph = t * rate + seed, c1 = Math.cos(ph), s1 = Math.sin(ph);
+    idx = N === 1 ? 0 : Math.floor((((ph % TAU) + TAU) % TAU) / TAU * N) % N;
+    if (pose === 'walk') { dy = -Math.abs(s1) * h * 0.045; rot = s1 * 0.04 * dir; sy = 1 + 0.03 * c1 * c1 - 0.012; sx = 1 - 0.015 * c1 * c1; }
+    else if (pose === 'work') { if (N === 1) { rot = s1 * (mapped ? 0.035 : 0.075) * dir; sy = 1 - 0.02 * Math.max(0, s1); } else dy = -Math.abs(s1) * h * 0.012; }
+    else { const br = Math.sin(t * 1.6 + seed); sy = 1 + 0.01 * br; sx = 1 - 0.005 * br; }
+  }
+  return drawArt(p, id, frames[idx], x, y + dy, hh, figPx, { flip, rot, sx, sy, lift });
 }
 /** 胸像：在 (x,y,size,size) 的方块里构图，底边对齐方块底边；帽、髻可以探出上沿（见 drawPortraitCard）。双手在胸前拿着东西。 */
 export function drawPortrait(p: Pen, id: string, x: number, y: number, size: number, expr: Expr = DEFAULT_EXPR[id] ?? 'calm', t = 0, still = false): void {

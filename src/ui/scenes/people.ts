@@ -46,7 +46,7 @@ export function drawPeople(app: App, ui: Ui, r: Rect): void {
   });
 }
 
-function openResident(app: App, id: string): void {
+export function openResident(app: App, id: string): void {
   const st = app.session!.state;
   const def = RESIDENTS.find((x) => x.id === id)!;
   app.openPopup({

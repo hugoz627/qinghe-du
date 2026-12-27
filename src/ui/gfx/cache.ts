@@ -9,6 +9,7 @@ export function newCanvas(w: number, h: number): HTMLCanvasElement | null { retu
 export interface Sprite { canvas: HTMLCanvasElement | null; w: number; h: number; ox: number; oy: number }
 const store = new Map<string, Sprite>();
 let budget = 0;
+const bigKeys: string[] = [];
 
 /** 取（或生成）一张精灵图。w,h 为逻辑尺寸，(ox,oy) 为逻辑坐标原点在图内的位置；px 为每逻辑像素的设备像素数。 */
 export function sprite(key: string, w: number, h: number, ox: number, oy: number, px: number, draw: (p: Pen) => void, wash = true): Sprite {
@@ -24,6 +25,7 @@ export function sprite(key: string, w: number, h: number, ox: number, oy: number
   if (wash && STYLE === 'water') paperWash(ctx, cv.width, cv.height);
   const s: Sprite = { canvas: cv, w, h, ox, oy };
   store.set(k, s);
+  if (cv.width * cv.height > 1_500_000) { bigKeys.push(k); while (bigKeys.length > 4) store.delete(bigKeys.shift()!); }   // 整屏大图只留最近几张，省内存
   if (store.size > 1200) { const first = store.keys().next().value as string; store.delete(first); }
   budget++;
   return s;

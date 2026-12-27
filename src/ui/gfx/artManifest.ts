@@ -13,6 +13,8 @@ export interface PersonArt {
   faces: 'left' | 'right';
   /** 脚底（立绘/小人）在图内的位置，比例 [x, y]，默认 [0.5, 0.97] */
   foot: [number, number];
+  /** 地图帧画布高 ÷ 站立时头到脚的高：画地图小人时 h 乘上它，才是"人高 h" */
+  mapScale: number;
 }
 export type ArtManifest = Record<string, PersonArt>;
 
@@ -45,7 +47,8 @@ export function normalizeManifest(raw: unknown): ArtManifest {
     const full = asExprMap(o.full), bust = asExprMap(o.bust);
     if (!full && !bust && !Object.keys(map).length) continue;
     const foot = Array.isArray(o.foot) && o.foot.length === 2 && o.foot.every((n) => typeof n === 'number') ? ([o.foot[0], o.foot[1]] as [number, number]) : ([0.5, 0.97] as [number, number]);
-    out[id] = { full, bust, map, faces: o.faces === 'left' ? 'left' : 'right', foot };
+    const mapScale = typeof o.mapScale === 'number' && o.mapScale > 0.2 && o.mapScale < 5 ? o.mapScale : 1;
+    out[id] = { full, bust, map, faces: o.faces === 'left' ? 'left' : 'right', foot, mapScale };
   }
   return out;
 }
@@ -66,4 +69,10 @@ export function pickExpr(e: ExprMap | undefined, expr: string): string | undefin
 /** 某姿势的帧序列；缺这个姿势就退到 idle，再退到任意姿势 */
 export function framesFor(a: PersonArt, pose: ArtPose): string[] | undefined {
   return a.map[pose] ?? a.map.idle ?? Object.values(a.map)[0];
+}
+
+/** 步频与路程挂钩：每走 0.2 倍身高换一个半步（跨步↔交错），脚不滑。frac 是这半步里走了多少（0~1）。 */
+export function walkPhase(step: number, h: number, n: number): { idx: number; frac: number } {
+  const sp = Math.max(0, step) / (0.2 * h), f = Math.floor(sp);
+  return { idx: n > 1 ? f % n : 0, frac: sp - f };
 }

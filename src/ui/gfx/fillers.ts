@@ -6,7 +6,8 @@ import { bamboo, flowers, grassTuft, reeds, rock, tree, type Env } from './lands
 export const FILLER_BOX = { w: 120, h: 84, ox: 60, oy: 66 };
 export const FILLER_KINDS = 7;
 
-export function drawFiller(p: Pen, kind: number, e: Env, seed: number): void {
+export function drawFiller(p: Pen, kind: number, e: Env, seed: number): void { p.withInk(0.6, () => filler0(p, kind, e, seed)); }
+function filler0(p: Pen, kind: number, e: Env, seed: number): void {
   const se = pal(e), r = rng(seed * 7 + 3), win = e.season === 3;
   switch (kind % FILLER_KINDS) {
     case 0: { // 菜畦：木框里四行菜

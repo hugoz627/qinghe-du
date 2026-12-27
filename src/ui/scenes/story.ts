@@ -5,9 +5,12 @@ import { LW } from '../app';
 import { RESIDENTS } from '../../core/data/residents';
 import { drawFigure, drawPortraitCard } from '../gfx/people';
 import { hasFull, preload } from '../gfx/portraits';
+import { blit, sprite } from '../gfx/cache';
+import { drawLocationScene, locationFor } from '../gfx/scenes';
+import { townEnv } from './town';
 import { INK, Pen } from '../gfx/pen';
 import { C, type Ui } from '../ui';
-import { paperPanel, titleTag } from './widgets';
+import { drawPlaque, paperPanel, titleTag } from './widgets';
 
 export interface StoryView {
   def: StoryDef;
@@ -24,39 +27,50 @@ export interface StoryView {
 
 export function drawStoryModal(app: App, ui: Ui, v: StoryView): void {
   const st = app.session!.state;
-  const pen = new Pen(ui.ctx);
-  ui.rect(0, 0, LW, app.LH, 'rgba(24,16,10,0.64)');
+  const pen = new Pen(ui.ctx), px = app.scale * app.dpr;
   const cw = app.wide ? 560 : 350, cx = (LW - cw) / 2;
-  const top = app.safeTop + 48, maxH = app.LH - top - app.safeBottom - 24;
   const inner = cw - 40;
   const last = v.page >= v.pages.length - 1;
   const showChoices = v.result === null && last;
   const text = v.result !== null ? v.result : v.pages[v.page];
   const choices = v.choices ? v.choices() : v.def.choices;
-  // 内容高度
+  // 讲话的人：事件 id 里带居民 id，或这页开头提到名字
+  const head = (text || '').slice(0, 40);
+  const who = RESIDENTS.find((q) => v.def.id.includes(q.id)) ?? RESIDENTS.find((q) => st.residents[q.id]?.present && head.includes(q.name));
+  if (who) preload(who.id);
+  // 背景：对应地点的场景（没有说话人又猜不出地点时，退回压暗的界面）
+  const loc = locationFor(who?.id, v.def.title, v.pages.join(''));
+  if (loc) {
+    const env = townEnv(app);
+    const spr = sprite(`story:${loc}:${env.season}:${env.festive}:${env.moon ? 1 : 0}:${Math.round(LW)}x${Math.round(app.LH)}`, LW, app.LH, 0, 0, px, (pp) => drawLocationScene(pp, loc, LW, app.LH, env));
+    if (spr.canvas) blit(ui.ctx, spr, 0, 0); else ui.rect(0, 0, LW, app.LH, '#3a4a38');
+    ui.rect(0, 0, LW, app.LH, 'rgba(20,14,8,0.12)');
+  } else ui.rect(0, 0, LW, app.LH, 'rgba(24,16,10,0.64)');
   const textH = ui.paraHeight(text, inner, 15, 24);
   let choicesH = 0;
   if (showChoices) for (const c of choices) choicesH += choiceHeight(ui, c, inner) + 8;
   const bodyH = textH + 14 + (showChoices ? choicesH : 46);
-  const cardH = Math.min(maxH, 52 + bodyH + 10);
-  const cy = Math.max(top, (app.LH - cardH) / 2 - 10);
-  // 讲话的人：事件 id 里带居民 id，或这页开头提到名字。有立绘就让人站在卡片后面探出半身；没有就在角上放一张头像。
-  const head = (text || '').slice(0, 40);
-  const who = RESIDENTS.find((q) => v.def.id.includes(q.id)) ?? RESIDENTS.find((q) => st.residents[q.id]?.present && head.includes(q.name));
-  if (who) preload(who.id);
-  const avail = cy - app.safeTop - 6;
-  const standing = !!who && hasFull(who.id) && avail >= 80;
-  if (standing) {
-    const vis = Math.min(190, avail), FH = Math.min(330, vis * 2.3), feet = cy - vis + FH;
-    pen.oval(cx + 76, cy + 4, 70, 9, 'rgba(60,40,24,0.25)');
-    drawFigure(pen, who!.id, cx + 76, feet, FH, { pose: 'idle', t: app.t, dir: 1, expr: v.result !== null ? 'smile' : 'calm', seed: 2 });
+  const top = app.safeTop + 48, maxH = app.LH - top - app.safeBottom - 24;
+  const cardH = Math.min(loc && who ? maxH * 0.55 : maxH, 52 + bodyH + 10);
+  // 有场景、有说话人：卡片贴下沿，人物站在左边占半屏高；否则卡片居中
+  const cy = loc && who ? app.LH - app.safeBottom - cardH - 16 : Math.max(top, (app.LH - cardH) / 2 - 10);
+  const avail = cy + 40 - app.safeTop - 10;
+  const big = !!who && hasFull(who.id) && avail >= 150;
+  const fillFig = loc && who;
+  if (who && (big || fillFig)) {
+    const FHt = Math.min(app.LH * 0.52, 460, avail), feet = cy + 40, fx = Math.max(FHt * 0.3, Math.min(cx + 80, LW - FHt * 0.3));
+    if (FHt >= 120) {
+      pen.oval(fx, feet - 2, FHt * 0.26, FHt * 0.04, 'rgba(40,28,16,0.28)');
+      drawFigure(pen, who.id, fx, feet, FHt, { pose: 'idle', t: app.t, dir: 1, expr: v.result !== null ? 'smile' : 'calm', seed: 2 });
+    }
   }
+  const standing = !!who && fillFig && avail >= 120;
   paperPanel(pen, cx, cy, cw, cardH, 18);
   titleTag(pen, LW / 2, cy - 14, v.def.title, cw - 90);
   if (who && !standing) drawPortraitCard(pen, who.id, cx + 12, cy - 30, 54);
-  if (standing) pen.text(who!.name, cx + 76, cy + 20, 12, INK, undefined, 0, 'center', 900);
+  if (standing) drawPlaque(pen, Math.max(60, Math.min(cx + 80, LW - 60)), cy - 2, who!.name);
   if (v.pages.length > 1 && v.result === null) pen.text(`${v.page + 1}/${v.pages.length}`, cx + cw - 20, cy + 22, 11, C.ink3, undefined, 0, 'right', 700);
-  const bx = cx + 20, by = cy + (standing ? 40 : who ? 40 : 34), bh = cardH - (who ? 50 : 44);
+  const bx = cx + 20, by = cy + 36, bh = cardH - 46;
   const key = 'story';
   ui.resetScroll(key + v.page + (v.result ? 'r' : ''));
   ui.scrollArea(key + v.page + (v.result ? 'r' : ''), bx - 4, by, inner + 8, bh, bodyH + 6, () => {
@@ -76,7 +90,7 @@ export function drawStoryModal(app: App, ui: Ui, v: StoryView): void {
         y += h + 8;
       }
     }
-  });
+  }, '#f1e5c4');
 }
 
 function choiceHeight(ui: Ui, c: Choice, w: number): number {
@@ -86,9 +100,14 @@ function choiceHeight(ui: Ui, c: Choice, w: number): number {
 }
 function choiceButton(ui: Ui, id: string, label: string, hint: string, x: number, y: number, w: number, h: number, ok: boolean): boolean {
   const down = ok && ui.pressed(x, y, w, h);
-  { const pn = new Pen(ui.ctx), dy = down ? 1.5 : 0; pn.rect(x, y + 3, w, h - 1, 11, ok ? '#8aa870' : '#b8ae96', INK, 1.8); pn.rect(x, y + dy, w, h - 3, 11, ok ? pn.vgrad(y, h, '#fffdf2', '#eadfbc') : '#e0d8c4', INK, 1.8); }
-  ui.text(label, x + 12, y + 10, { size: 15, bold: true, color: ok ? C.greenD : C.ink3, max: w - 24 });
-  if (hint) ui.para(hint, x + 12, y + 33, w - 24, { size: 12, lh: 17, color: ok ? C.ink2 : C.ink3 });
+  const pn = new Pen(ui.ctx), dy = down ? 1.5 : 0;
+  pn.rect(x, y + 3, w, h - 1, 11, ok ? '#8aa870' : '#b8ae96', INK, 1.5);
+  pn.rect(x, y + dy, w, h - 3, 11, ok ? pn.vgrad(y, h, '#fffdf2', '#eadfbc') : '#e0d8c4', INK, 1.5);
+  // 文字在面板里水平、垂直居中（面板高 h-3；中文字形在 middle 基线上偏上，补一点）；有提示就两行一起居中
+  const lines = hint ? ui.wrap(hint, w - 24, 12) : [];
+  const total = 17 + (lines.length ? 4 + lines.length * 17 : 0), top = y + dy + (h - 3 - total) / 2;
+  ui.text(label, x + w / 2, top + 8.5 + 1.4, { size: 15, bold: true, color: ok ? C.greenD : C.ink3, align: 'center', base: 'middle', max: w - 24 });
+  lines.forEach((ln, i) => ui.text(ln, x + w / 2, top + 17 + 4 + i * 17 + 8.5, { size: 12, color: ok ? C.ink2 : C.ink3, align: 'center', base: 'middle' }));
   return ui.hit(id, label, x, y, w, h) && ok;
 }
 function pick(app: App, v: StoryView, c: Choice): void {

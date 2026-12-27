@@ -75,6 +75,14 @@ async function furnish(page, o = {}) {
   await furnish(page, { tab: 'more' }); await shot(page, '12-more');
   await furnish(page, { tab: 'people' }); await click(page, 'res:tianbo'); await page.waitForTimeout(400); await shot(page, '13-resident-popup');
   await page.evaluate(() => { window.__qinghe.app.popups = []; });
+  // 剧情对话：说话的人站在对应地点的场景里
+  const talk = (id, title, pages, choice) => page.evaluate(([id, title, pages, choice]) => { const a = window.__qinghe.app; a.popups = []; a.story = null; a.openStory({ id, title, pages, choices: [{ id: 'ok', label: choice, effects: [], result: '' }] }, () => ''); }, [id, title, pages, choice]);
+  await talk('ashi_demo', '田埂边', ['阿拾把竹篓放在田埂上，抓出一把还带着泥的草。「这个止血，」她说，「那个是喂牲口的，别认错。」'], '记下了'); await page.waitForTimeout(900); await shot(page, '26-story-field');
+  await talk('liu_demo', '酒坊门前', ['柳三娘把坛口的粗布掖紧，抬头看了你一眼。「新酿的，还差十来天。」她拍了拍坛身，「急不得，急了就酸。」'], '等着'); await page.waitForTimeout(900); await shot(page, '27-story-brewery');
+  await talk('lugui_demo', '渡头', ['陆归舟把缆绳在桩上绕了两圈。「汛期要到了，」他望着江面，「这水色，和那年一个样。」'], '听着'); await page.waitForTimeout(900); await shot(page, '28-story-dock');
+  await page.evaluate(() => { window.__qinghe.app.story = null; });
+  await furnish(page, { tab: 'town' }); await page.waitForTimeout(700);
+  { const f = (await page.evaluate(() => window.__qinghe.buttons().find((x) => x.id.startsWith('folk:')) ?? null)); if (f) { await page.mouse.click(f.cx, f.cy); await page.waitForTimeout(700); await shot(page, '29-folk-detail'); await page.evaluate(() => { window.__qinghe.app.popups = []; }); } }
   for (const [name, day] of [['spring', 6], ['summer', 30], ['autumn', 54], ['winter', 78]]) { await furnish(page, { tab: 'town', day }); await shot(page, `14-season-${name}`); }
   for (const [name, day, d] of [['qingming', 8, 'qingming'], ['duanwu', 36, 'duanwu'], ['zhongqiu', 60, 'zhongqiu']]) { await furnish(page, { tab: 'town', day, decor: d }); await shot(page, `15-fest-${name}`); }
   await ctx.close();

@@ -22,6 +22,7 @@ import { bigMoon, dragonBoat, fireworks, glow, kite, lanternString, mooncakes, m
 import { C, type Rect, type Ui } from '../ui';
 import { drawSidePanel } from './sidepanel';
 import { makeRoad, type Want } from './folk';
+import { openResident } from './people';
 import { drawBuildButton, drawPlaque } from './widgets';
 
 /** 春节期间小镇换成雪夜 */
@@ -66,7 +67,7 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   const buildMode = app.buildMode;
 
   // ---- 居民：沿主街与支路走动；做工的站在自家门前；歇着的坐在井边。个头按"门高左右"。
-  const FH = 27 * Math.sqrt(SS / SPRITE_SCALE);
+  const FH = 38 * Math.sqrt(SS / SPRITE_SCALE);
   const road = sampleRoad(mainRoadPts(gx0, PXt, MAP_H), 10);
   const roadObj = makeRoad(road);
   const present = RESIDENTS.filter((rr) => st.residents[rr.id].present);
@@ -130,7 +131,7 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
       }
     }
   }
-  for (const f of folks) items.push({ y: f.y, draw: () => { drawFigure(p, f.id, f.x, f.y, FH, { pose: f.pose, t: app.t, dir: f.dir, facing: f.facing, expr: 'calm', seed: f.id.length * 1.7 + f.id.charCodeAt(0) }); if (f.bubble) drawBubble(p, f.x, f.y - FH - 4, f.bubble.text); } });
+  for (const f of folks) items.push({ y: f.y, draw: () => { drawFigure(p, f.id, f.x, f.y, FH, { pose: f.pose, t: app.t, dir: f.dir, facing: f.facing, expr: 'calm', seed: f.id.length * 1.7 + f.id.charCodeAt(0), step: f.odo }); if (f.bubble) drawBubble(p, f.x, f.y - FH - 4, f.bubble.text); } });
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.draw();
   festivalLayer(app, p, { W, H: MAP_H, kk, blds, road, wellX, wellY, TOPY: TOP });
@@ -148,6 +149,11 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   c.restore();
   setFigurePx(app.scale * app.dpr);
 
+  // ---- 点击居民：认出是谁、打开详情（先于地块判定）
+  for (const f of [...folks].sort((a, b) => b.y - a.y)) {
+    const nm = RESIDENTS.find((q) => q.id === f.id)!.name;
+    if (ui.hit('folk:' + f.id, nm, sx(f.x - FH * 0.35), sy(f.y - FH - 2), FH * 0.7 * sc, (FH + 6) * sc)) { app.sfx('tap'); openResident(app, f.id); }
+  }
   // ---- 点击区（屏幕逻辑坐标）
   for (let i = 0; i < TOWN_COLS * TOWN_ROWS; i++) {
     const g = tileGeom(i, gx0, PXt);

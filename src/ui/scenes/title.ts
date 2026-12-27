@@ -66,7 +66,7 @@ export function drawTitle(app: App, ui: Ui): void {
   blit(c, sprite(`title:${Math.round(W)}x${Math.round(H)}`, W, H, 0, 0, px, (pp) => drawTitleStatic(pp, g)), 0, 0);
   const big = W > 600 ? 1.15 : 1;
   // 船夫站在船尾甲板上（篷在船中），倒影里也有他
-  drawTitleLive(p, g, t, (bx, by) => drawFigure(p, 'lugui', bx - 27 * 1.15, by + 0.5, 70 * big, { pose: 'work', t, dir: 1, expr: 'calm', seed: 3 }));
+  drawTitleLive(p, g, t, (bx, by) => drawFigure(p, 'lugui', bx - 27 * 0.7, by + 0.4, 46 * big, { pose: 'work', t, dir: 1, expr: 'calm', seed: 3 }));
   // 人物：陆归舟立在船上撑篙，阿拾在岸边提着竹篓，主角站在岸上
   const hero = Math.round(210 * big), by = g.bank + 12 + (W > 600 ? 0 : 0);
   drawFigure(p, 'ashi', W * (W > 600 ? 0.33 : 0.36), by - 2, hero * 0.8, { pose: 'idle', t, dir: -1, expr: 'calm', seed: 1 });
