@@ -68,7 +68,7 @@ export function drawFarm(app: App, ui: Ui, r: Rect): void {
   const env = townEnv(app);
   const gw = FARM_COLS * CELL + (FARM_COLS - 1) * GAP;
   const gh = FARM_ROWS * CELL + (FARM_ROWS - 1) * GAP;
-  const SB = Math.max(96, Math.min(140, r.h - gh - 230));
+  const SB = Math.max(64, Math.min(140, r.h - gh - 230));
   app.farmSB = SB; app.farmTop = r.y;
   const wide = app.wide, PWm = wide ? Math.min(480, r.w - gw - 130) : 0;
   scenery(app, ui, wide ? r.x : 0, r.y, wide ? r.w : LW, SB);

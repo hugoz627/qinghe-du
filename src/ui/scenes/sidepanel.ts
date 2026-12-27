@@ -89,6 +89,7 @@ export function drawSidePanel(app: App, ui: Ui, r: Rect): void {
 
 function todoChips(app: App, ui: Ui, p: Pen, o: { ix: number; iw: number; py: number; ph: number; rows: number }): void {
   const st = app.session!.state, { ix, iw, py, ph, rows } = o;
+  if (!app.wide && ph < 166) return;      // 面板太矮就不挤：待办小条只在放得下时才画
   // 镇上待办：一眼看出该干什么
   const ripe = st.plots.filter((q) => q.cleared && isRipe(q)).length;
   const need = st.buildings.filter((b, k) => b && b.level > 0 && tileRow(k) < rows && BUILDING_BY_ID[b.id].post && b.id !== 'house' && !residentAt(st, b.id)).length;

@@ -38,8 +38,10 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   const wide = app.wide;
   // ---- 地图区与侧栏
   const sideW = wide ? 372 : 0;
-  const view = { x: r.x, y: r.y, w: r.w, h: wide ? r.h : Math.min(MAP_H, r.h - 150) };
-  const sc = wide ? Math.min(view.h / MAP_H, 1.5) : 1;
+  // 手机：下面的信息面板至少留 172；屏幕矮（小屏机、有节庆横幅、有安全区）时把地图整体缩小一点，而不是挤掉面板
+  const scN = Math.max(0.7, Math.min(1, (r.h - 172) / MAP_H));
+  const view = { x: r.x, y: r.y, w: r.w, h: wide ? r.h : MAP_H * scN };
+  const sc = wide ? Math.min(view.h / MAP_H, 1.5) : scN;
   const W = Math.max(MAP_W, view.w / sc);   // 逻辑宽度（宽屏时两侧会延伸出更多风景）
   const gridW = Math.max(MAP_W, W - sideW / sc);
   const PXt = wide ? Math.min(124, Math.max(PX, (gridW - 70) / TOWN_COLS)) : PX;
@@ -283,14 +285,19 @@ export function openTile(app: App, i: number): void {
           const cost = levelCost(st, def, 1);
           const ct = costText(st, cost);
           const adj = activeAdjacencySafe(st, i, def.id);
-          const dh = ui.paraHeight(def.desc, w - 150, 12, 17);
-          const cardH = 56 + dh;
+          const dh = ui.paraHeight(def.desc, w - 166, 12, 17);
+          const cardH = Math.max(86, 56 + dh);
           ui.rrect(x, y + h, w, cardH, 10, 'rgba(255,250,240,0.9)', C.line);
-          const spr = sprite(`b:${def.id}:1:${dateOf(st.day).season}:false`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, app.scale * app.dpr * 0.5, (pp) => drawBuildingStatic(pp, def.id, { L: 1, season: dateOf(st.day).season, festive: false }));
-          blit(ui.ctx, spr, x + 32, y + h + cardH - 6, 0.5);
-          ui.text(def.name, x + 66, y + h + 8, { size: 15, bold: true });
-          ui.text(ct.text, x + 66 + ui.measure(def.name, 15, true) + 8, y + h + 10, { size: 12, color: ct.ok ? C.greenD : C.red });
-          ui.para(def.desc + (adj ? `（此处相邻关系 ${adj} 条）` : ''), x + 66, y + h + 30, w - 150, { size: 12, lh: 17, color: C.ink2 });
+          const spr = sprite(`b:${def.id}:1:${dateOf(st.day).season}:false`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, app.scale * app.dpr * 0.62, (pp) => drawBuildingStatic(pp, def.id, { L: 1, season: dateOf(st.day).season, festive: false }));
+          // 建筑图：放在左侧方框里，按卡片高度放大并垂直居中（建筑约 122 高，底边在原点）
+          const bs = Math.min(0.62, (cardH - 14) / 124, 66 / 124);
+          ui.rrect(x + 6, y + h + 6, 68, cardH - 12, 10, 'rgba(120,170,100,0.18)', undefined);
+          ui.ctx.save(); ui.ctx.beginPath(); ui.ctx.rect(x + 6, y + h + 6, 68, cardH - 12); ui.ctx.clip();
+          blit(ui.ctx, spr, x + 40, y + h + cardH / 2 + 61 * bs, bs);
+          ui.ctx.restore();
+          ui.text(def.name, x + 82, y + h + 8, { size: 15, bold: true });
+          ui.text(ct.text, x + 82 + ui.measure(def.name, 15, true) + 8, y + h + 10, { size: 12, color: ct.ok ? C.greenD : C.red });
+          ui.para(def.desc + (adj ? `（此处相邻关系 ${adj} 条）` : ''), x + 82, y + h + 30, w - 166, { size: 12, lh: 17, color: C.ink2 });
           const can = !why && ct.ok;
           if (ui.button('build:' + def.id, '建造', x + w - 74, y + h + cardH / 2 - 18, 66, 36, { fill: can ? C.green : '#c9bfa4', disabled: !can })) {
             if (build(st, i, def.id)) { app.sfx('build'); app.touch(); close(); }
@@ -309,7 +316,7 @@ export function openTile(app: App, i: number): void {
     draw: (ui, x, y, w) => {
       let h = 0;
       const spr = sprite(`b:${b.id}:${b.level}:${dateOf(st.day).season}:false`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, app.scale * app.dpr * 0.6, (pp) => drawBuildingStatic(pp, b.id, { L: b.level, season: dateOf(st.day).season, festive: false }));
-      blit(ui.ctx, spr, x + 40, y + 66, 0.6);
+      blit(ui.ctx, spr, x + 40, y + 88, 0.6);
       h += ui.para(b.level === 0 ? '一片废墟，修一修还能用。' : def.desc, x + 90, y + 2, w - 90, { size: 13, lh: 19, color: C.ink2 }) + 6;
       h = Math.max(h, 78);
       const adj = activeAdjacency(st, i);

@@ -48,7 +48,10 @@ async function furnish(page, o = {}) {
     put(15, 'dock', 1); put(19, 'school', 3); put(21, 'market', 5); put(1, 'loom', 3); put(3, 'apothecary', 3); put(7, 'shed', 3); put(14, 'brewery', 1);
     for (const r of Object.keys(st.residents)) { st.residents[r].present = true; st.residents[r].post = null; }
     st.residents.tianbo.post = 'farm'; st.residents.hantie.post = 'dock'; st.residents.qin.post = 'market'; st.residents.liu.post = 'mill';
-    const days = { su: 7, cai: 4, gua: 8 }, rows = ['su', 'cai', 'gua'], fr = [0.12, 0.42, 0.8, 1];
+    // 只种当季能种的作物（截图数据要合规则：冬天田里不能有瓜和粟）
+    const days = { su: 7, cai: 4, gua: 8, dou: 6, dao: 11, mai: 12, luo: 5 };
+    const season = Math.floor((st.day % 96) / 24);
+    const rows = [['su', 'cai', 'dou'], ['su', 'gua', 'dao'], ['cai', 'mai', 'dao'], ['mai', 'luo', 'mai']][season], fr = [0.12, 0.42, 0.8, 1];
     st.plots.forEach((p, i) => { const col = i % 6, row = Math.floor(i / 6); p.cleared = row < 4 || col < 3; p.fert = 30 + ((i * 17) % 60); p.wet = i % 3 !== 1; p.crop = null; p.growth = 0;
       if (row < 3 && col < 4) { const id = rows[row]; p.crop = id; p.growth = Math.round(days[id] * fr[col] * 100) / 100; p.wet = col !== 2; } });
     app.tab = o.tab ?? 'town'; app.buildMode = false; app.sel.tile = -1; app.decorForce = o.decor; app.touch();

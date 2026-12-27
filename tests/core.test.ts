@@ -21,6 +21,24 @@ class MemKV implements KV {
 }
 const fresh = (seed = 7) => { const st = newGame('formal', seed); enterChapter(st); finishIntro(st); return st; };
 
+describe('换季：过季作物枯死', () => {
+  // 夏季倒数第 2 日；瓜只在夏季，豆春夏秋都能种
+  const setup = () => { const st = fresh(11); st.plots[0].cleared = true; st.plots[0].crop = 'gua'; st.plots[0].growth = 8; st.plots[1].cleared = true; st.plots[1].crop = 'dou'; st.plots[1].growth = 3; st.day = 2 * 24 - 2; return st; };
+  it('在线过季：成熟的瓜也枯死，豆留着，冬天田里不会有夏天的瓜', () => {
+    const st = setup(); expect(isRipe(st.plots[0])).toBe(true);
+    for (let i = 0; i < 4; i++) advanceDay(st);
+    expect(dateOf(st.day).season).toBe(2); expect(st.plots[0].crop).toBeNull(); expect(st.plots[1].crop).toBe('dou');
+    for (let i = 0; i < 24; i++) advanceDay(st);   // 一路到冬天
+    expect(dateOf(st.day).season).toBe(3);
+    for (const p of st.plots) if (p.crop) expect(['mai', 'luo']).toContain(p.crop);
+  });
+  it('离线过季按设计先不枯（见"离线收益有上限"），回到线上的下一日结算时枯死', () => {
+    const st = setup();
+    catchUp(st, 600 * 4); expect(dateOf(st.day).season).toBe(2); expect(st.plots[0].crop).toBe('gua');
+    advanceDay(st); expect(st.plots[0].crop).toBeNull();
+  });
+});
+
 describe('日历', () => {
   it('一年 96 日，四季各 24 日', () => {
     expect(dateOf(0)).toMatchObject({ year: 0, season: 0, dayOfSeason: 1 });
