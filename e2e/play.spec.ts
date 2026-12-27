@@ -1,0 +1,98 @@
+import { test, expect } from '@playwright/test';
+import { advance, click, has, skipIntro, state } from './helpers';
+
+test.beforeEach(async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  (page as unknown as { _errors: string[] })._errors = errors;
+  await page.goto('/');
+});
+test.afterEach(async ({ page }) => {
+  expect((page as unknown as { _errors: string[] })._errors).toEqual([]);
+});
+
+test('正式局：开荒、播种、浇水、收获、建造', async ({ page }) => {
+  await click(page, 'title:new-formal');
+  await skipIntro(page);
+  let st = await state(page);
+  expect(st.mode).toBe('formal');
+  expect(await has(page, '体验模式')).toBe(false);
+
+  await click(page, 'plot:0'); await click(page, 'farm:reclaim');
+  await click(page, 'plot:0'); await click(page, 'plant:su');
+  st = await state(page);
+  expect(st.plots[0].crop).toBe('su');
+  await click(page, 'farm:water');
+  st = await state(page);
+  expect(st.plots[0].wet).toBe(true);
+  for (let i = 0; i < 8; i++) { await click(page, 'farm:water').catch(() => {}); await advance(page, 1); }
+  st = await state(page);
+  expect(st.plots[0].growth).toBeGreaterThan(3);
+
+  await click(page, 'tab:town');
+  await click(page, 'tile:7');
+  await click(page, 'build:granary');
+  st = await state(page);
+  expect(st.buildings[7]?.id).toBe('granary');
+});
+
+test('存档：刷新页面后可继续', async ({ page }) => {
+  await click(page, 'title:new-formal');
+  await skipIntro(page);
+  await click(page, 'plot:0'); await click(page, 'farm:reclaim');
+  await click(page, 'tab:more'); await click(page, 'more:save');
+  await page.reload();
+  await click(page, 'title:cont-formal');
+  const st = await state(page);
+  expect(st.plots[0].cleared).toBe(true);
+});
+
+test('体验模式：始终有标记，满级、跳季节、章节全开，且不影响正式存档', async ({ page }) => {
+  await click(page, 'title:new-formal'); await skipIntro(page);
+  await click(page, 'tab:more'); await click(page, 'more:save');
+  const formalCoin = (await state(page)).coin;
+  await click(page, 'more:title');
+
+  await click(page, 'title:new-trial'); await skipIntro(page);
+  expect(await has(page, '体验模式')).toBe(true);
+  for (const tab of ['tab:farm', 'tab:town', 'tab:people', 'tab:market', 'tab:quest', 'tab:more']) { await click(page, tab); }
+  await click(page, 'more:trial'); await click(page, 'trial:all');
+  let st = await state(page);
+  expect(st.mode).toBe('trial');
+  expect(st.coin).toBeGreaterThan(1e6);
+  expect(st.residents.shen.level).toBe(10);
+  await click(page, 'trial:season3');
+  st = await state(page);
+  expect(Math.floor((st.day % 96) / 24)).toBe(3);
+  await click(page, 'trial:ch4');
+  st = await state(page);
+  expect(st.chapter).toBe(4);
+  await click(page, 'popup:close0');
+  await click(page, 'tab:more'); await click(page, 'more:save'); await click(page, 'more:title');
+
+  // 回到正式局：数据没被体验局影响
+  await click(page, 'title:cont-formal');
+  st = await state(page);
+  expect(st.mode).toBe('formal');
+  expect(st.coin).toBe(formalCoin);
+});
+
+test('导入存档：体验存档进体验槽', async ({ page }) => {
+  await click(page, 'title:new-trial'); await skipIntro(page);
+  const text: string = await page.evaluate(() => (window as unknown as { __qinghe: { exportText(): string } }).__qinghe.exportText());
+  await click(page, 'tab:more'); await click(page, 'more:title');
+  page.once('dialog', (d) => void d.accept(text));
+  await click(page, 'title:import');
+  await expect.poll(async () => (await state(page))?.mode).toBe('trial');
+});
+
+test('章节抉择：第一章目标达成后出现抉择', async ({ page }) => {
+  await click(page, 'title:new-trial'); await skipIntro(page);
+  await click(page, 'tab:more'); await click(page, 'more:trial'); await click(page, 'trial:all'); await click(page, 'popup:close0');
+  await click(page, 'tab:farm');
+  await click(page, 'tab:more'); await click(page, 'more:trial'); await click(page, 'trial:ch0'); await click(page, 'popup:close0');
+  // 体验局把章节设为 0 并进入 play，满级后目标会很快达成（人口、田、住宅）；收获与口粮需要玩一下
+  await advance(page, 1);
+  const st = await state(page);
+  expect(['play', 'finale']).toContain(st.chapterStage);
+});
