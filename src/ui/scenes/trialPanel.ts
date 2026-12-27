@@ -1,6 +1,10 @@
 import { SEASON_NAMES, dateOf, dayFrom } from '../../core/calendar';
 import { CHAPTERS } from '../../core/data/chapters';
-import { assertTrial, trialJumpToDay, trialJumpToSeason, trialMaxAll, trialMaxBuildings, trialMaxPlots, trialMaxResidents, trialSetChapter } from '../../core/trial';
+import { ACTIVITIES } from '../../core/activity';
+import { EVENTS } from '../../core/data/events';
+import { festivals, todayYMD, ymdText } from '../../core/festival';
+import { lunarText, toLunar } from '../../core/lunar';
+import { assertTrial, trialStartActivity, trialJumpFestival, trialStepFestivalDate, trialTriggerEvent, trialJumpToDay, trialJumpToSeason, trialMaxAll, trialMaxBuildings, trialMaxPlots, trialMaxResidents, trialSetChapter } from '../../core/trial';
 import type { App } from '../app';
 import { C } from '../ui';
 
@@ -41,5 +45,59 @@ export function openTrialPanel(app: App): void {
   });
 }
 
-/** 活动与节庆入口：由后续模块填充 */
-export function drawTrialExtra(_app: App, _ui: import('../ui').Ui, _x: number, _y: number, _w: number): number { return 0; }
+let festYear = 2027;
+let festId = 'spring';
+/** 活动、事件、节庆入口 */
+export function drawTrialExtra(app: App, ui: import('../ui').Ui, x: number, y0: number, w: number): number {
+  const st = app.session!.state;
+  let h = 0;
+  const half = (w - 8) / 2;
+  ui.text('随机事件与限时活动（立即触发）', x, y0 + h, { size: 13, bold: true }); h += 22;
+  if (ui.button('trial:events', '事件列表（' + (EVENTS.length - 1) + ' 个）', x, y0 + h, half, 38, { fill: C.orange, size: 14 })) openEventList(app);
+  h += 0;
+  ACTIVITIES.forEach((a, i) => {
+    if (ui.button('trial:act:' + a.id, a.name, x + (i % 2 === 0 ? half + 8 : 0), y0 + h + (i === 0 ? 0 : Math.ceil(i / 2) * 44), half, 38, { fill: C.orange, size: 14 })) { trialStartActivity(st, a.id); app.touch(); app.toast(`已开启${a.name}，去"事→活动"参加`); }
+  });
+  h += 44 * 2 + 6;
+  ui.text('节庆（含春节，可逐日跳转）', x, y0 + h, { size: 13, bold: true }); h += 22;
+  const fs = festivals();
+  fs.forEach((f, i) => { if (ui.button('trial:fest:' + f.id, f.name, x + i * (w / fs.length), y0 + h, w / fs.length - 6, 34, { fill: festId === f.id ? C.red : C.ink2, size: 13 })) { festId = f.id; trialJumpFestival(st, f.id, festYear); app.touch(); } });
+  h += 42;
+  if (ui.button('trial:year-', '◀', x, y0 + h, 40, 34, { fill: C.ink2 })) { festYear = Math.max(2027, festYear - 1); }
+  ui.text(`${festYear} 年`, x + w / 2, y0 + h + 17, { size: 15, bold: true, align: 'center', base: 'middle' });
+  if (ui.button('trial:year+', '▶', x + w - 40, y0 + h, 40, 34, { fill: C.ink2 })) { festYear = Math.min(2035, festYear + 1); }
+  h += 42;
+  const def = fs.find((f) => f.id === festId)!;
+  const cur = st.trial!.festivalDate;
+  const today = todayYMD(st, app.plat.now());
+  const l = toLunar(today.y, today.m, today.d);
+  ui.text(`节庆日期：${ymdText(today)}（${lunarText(l)}）${cur ? '' : ' · 真实日期'}`, x, y0 + h, { size: 12, color: C.ink2 }); h += 20;
+  if (ui.button('trial:day-', '前一天', x, y0 + h, half, 34, { fill: C.ink2, disabled: !cur })) { trialStepFestivalDate(st, -1); app.touch(); }
+  if (ui.button('trial:day+', '后一天', x + half + 8, y0 + h, half, 34, { fill: C.ink2, disabled: !cur })) { trialStepFestivalDate(st, 1); app.touch(); }
+  h += 42;
+  ui.text('跳到阶段', x, y0 + h, { size: 12, color: C.ink2 }); h += 18;
+  def.stages.forEach((s, i) => {
+    if (ui.button('trial:stage:' + s.id, s.name, x + (i % 3) * (w / 3), y0 + h + Math.floor(i / 3) * 38, w / 3 - 6, 32, { fill: C.greenD, size: 12 })) { trialJumpFestival(st, def.id, festYear, s.id); app.touch(); }
+  });
+  h += Math.ceil(def.stages.length / 3) * 38 + 4;
+  if (ui.button('trial:real', '恢复真实日期', x, y0 + h, w, 34, { fill: C.ink3, size: 13 })) { trialJumpFestival(st, null); app.touch(); }
+  h += 42;
+  return h;
+}
+
+function openEventList(app: App): void {
+  const st = app.session!.state;
+  app.openPopup({
+    title: '触发事件',
+    draw: (ui, x, y, w, close) => {
+      let h = 0;
+      const half = (w - 8) / 2;
+      const list = EVENTS.filter((e) => e.id !== 'notice');
+      list.forEach((e, i) => {
+        if (ui.button('trial:ev:' + e.id, e.title, x + (i % 2) * (half + 8), y + Math.floor(i / 2) * 42, half, 36, { fill: e.chainOnly ? C.ink2 : C.orange, size: 13, sub: e.chain ? '连锁·' + e.chain : e.category })) { trialTriggerEvent(st, e.id); app.touch(); close(); app.toast('事件已触发'); }
+      });
+      h = Math.ceil(list.length / 2) * 42;
+      return h;
+    },
+  });
+}

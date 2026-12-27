@@ -20,7 +20,7 @@ import { drawPopup, type Popup } from './scenes/popup';
 import { currentFestival, festivalDecor } from './scenes/festivalHook';
 import { BGM_FOR_SEASON } from './audioMap';
 import { dateOf } from '../core/calendar';
-import { skyGradient, weatherFx } from './art';
+import { drawBackdrop, skyGradient, weatherFx } from './art';
 
 export const LW = 390;
 
@@ -34,6 +34,8 @@ export class App {
   popups: Popup[] = [];
   toasts: { text: string; until: number }[] = [];
   paused = false;
+  /** 今天有节庆（场景里挂灯笼、贴春联） */
+  festive = false;
   scale = 1; offX = 0; offY = 0; LH = 800; cssW = 390; cssH = 800; dpr = 1;
   safeTop = 0; safeBottom = 0;
   t = 0;
@@ -63,7 +65,7 @@ export class App {
   resize(): void {
     const s = this.plat.screen();
     this.cssW = s.width; this.cssH = s.height; this.dpr = s.dpr;
-    const colW = Math.min(s.width, s.height * 0.56);
+    const colW = Math.min(s.width, s.height * 0.62);
     this.scale = Math.min(colW / LW, s.height / 640);
     const w = LW * this.scale;
     this.offX = Math.floor((s.width - w) / 2);
@@ -155,7 +157,11 @@ export class App {
     }
     // 背景
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#2b2620'; ctx.fillRect(0, 0, this.cssW * this.dpr, this.cssH * this.dpr);
+    if (this.offX > 8) {
+      ctx.scale(this.dpr, this.dpr);
+      drawBackdrop(ctx, this.cssW, this.cssH, this.t);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    } else { ctx.fillStyle = '#2b2620'; ctx.fillRect(0, 0, this.cssW * this.dpr, this.cssH * this.dpr); }
     const k = this.scale * this.dpr;
     ctx.setTransform(k, 0, 0, k, this.offX * this.dpr, this.offY * this.dpr);
     ctx.save();
@@ -170,7 +176,9 @@ export class App {
       skyGradient(ctx, LW, this.LH, d.season, st.weather);
       const modalOpen = !!this.story || this.popups.length > 0;
       ui.enabled = !modalOpen;
-      const top = this.safeTop + 62, bottom = this.LH - this.safeBottom - 58;
+      const fest = currentFestival(this);
+      this.festive = !!fest;
+      const top = this.safeTop + 62 + (fest ? 26 : 0), bottom = this.LH - this.safeBottom - 62;
       const rect = { x: 0, y: top, w: LW, h: bottom - top };
       switch (this.tab) {
         case 'farm': drawFarm(this, ui, rect); break;
@@ -181,7 +189,6 @@ export class App {
         case 'more': drawMore(this, ui, rect); break;
       }
       weatherFx(ctx, LW, this.LH, st.weather, this.t);
-      const fest = currentFestival(this);
       if (fest) festivalDecor(this, ui, fest, rect);
       drawHud(this, ui);
       drawTabs(this, ui, TABS);

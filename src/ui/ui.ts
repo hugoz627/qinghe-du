@@ -13,7 +13,7 @@ export interface BtnRecord { id: string; label: string; x: number; y: number; w:
 interface Tap { x: number; y: number }
 
 export interface BtnStyle {
-  fill?: string; text?: string; stroke?: string; size?: number; disabled?: boolean; radius?: number; bold?: boolean; sub?: string;
+  fill?: string; text?: string; stroke?: string; size?: number; disabled?: boolean; inert?: boolean; radius?: number; bold?: boolean; sub?: string;
 }
 
 export class Ui {
@@ -150,12 +150,12 @@ export class Ui {
     } else {
       this.text(label, x + w / 2, y + h / 2 + (down ? 1 : 0), { size, color: dis ? '#8a8270' : st.text ?? '#fff', align: 'center', base: 'middle', bold: st.bold ?? true, max: w - 8 });
     }
-    this.buttons.push({ id, label, x: x + this.ox, y: y + this.oy, w, h });
-    return !dis && this.tapIn(x, y, w, h);
+    if (this.inClips(x + this.ox + w / 2, y + this.oy + h / 2)) this.buttons.push({ id, label, x: x + this.ox, y: y + this.oy, w, h });
+    return !dis && !st.inert && this.tapIn(x, y, w, h);
   }
   /** 只登记一块可点区域（自绘内容） */
   hit(id: string, label: string, x: number, y: number, w: number, h: number): boolean {
-    this.buttons.push({ id, label, x: x + this.ox, y: y + this.oy, w, h });
+    if (this.inClips(x + this.ox + w / 2, y + this.oy + h / 2)) this.buttons.push({ id, label, x: x + this.ox, y: y + this.oy, w, h });
     return this.tapIn(x, y, w, h);
   }
   bar(x: number, y: number, w: number, h: number, v: number, fill: string, back = '#d8cdb0'): void {

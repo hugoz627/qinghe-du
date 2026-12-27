@@ -8,50 +8,105 @@ import { activeAdjacencySafe } from '../../core/botUtil';
 import { build, canAfford, canBuildAt, levelCost, setRecipe, upgrade, upgradeCost, isUnlocked, type Cost } from '../../core/town';
 import type { App } from '../app';
 import { LW } from '../app';
-import { drawBuilding, drawIcon, drawPortrait, shade } from '../art';
+import { dateOf } from '../../core/calendar';
+import { drawBuilding, drawFlowers, drawGrassTuft, drawHills, drawIcon, drawLantern, drawPortrait, drawTree, drawWalker, shade } from '../art';
+import { drawBriefing } from './briefing';
 import { C, type Rect, type Ui } from '../ui';
 import type { GameState } from '../../core/types';
 
-const TILE = 68, GAP = 2;
+const TILE = 68, GAP = 4, LABEL = 16;
 
 export function drawTown(app: App, ui: Ui, r: Rect): void {
   const st = app.session!.state;
   const c = ui.ctx;
+  const season = dateOf(st.day).season;
   const gw = TOWN_COLS * TILE + (TOWN_COLS - 1) * GAP;
-  const gx = (LW - gw) / 2, gy = r.y + 26;
-  // 江面
-  c.fillStyle = '#7fb0c4'; c.fillRect(0, r.y, LW, 22);
+  const gx = (LW - gw) / 2;
+  const SB = Math.max(54, Math.min(84, r.h - (TOWN_ROWS * (TILE + GAP)) - 190));
+  const gy = r.y + SB + 4;
+  // ---- 远景：山、江、帆影
+  drawHills(c, 0, r.y, LW, SB - 14, season);
+  c.fillStyle = '#7fb0c4'; c.fillRect(0, r.y + SB - 18, LW, 20);
   c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 1.2; c.beginPath();
-  for (let i = 0; i < 9; i++) { const x = ((i * 47 + app.t * 16) % (LW + 30)) - 20; c.moveTo(x, r.y + 6 + (i % 3) * 5); c.lineTo(x + 14, r.y + 6 + (i % 3) * 5); }
+  for (let i = 0; i < 9; i++) { const x = ((i * 47 + app.t * 16) % (LW + 30)) - 20; c.moveTo(x, r.y + SB - 12 + (i % 3) * 4); c.lineTo(x + 14, r.y + SB - 12 + (i % 3) * 4); }
   c.stroke();
+  const bx = ((app.t * 9) % (LW + 80)) - 40, by = r.y + SB - 10;
+  c.fillStyle = '#5a4634'; c.beginPath(); c.moveTo(bx - 16, by); c.lineTo(bx + 16, by); c.lineTo(bx + 10, by + 6); c.lineTo(bx - 10, by + 6); c.fill();
+  c.fillStyle = '#e8dcc0'; c.fillRect(bx - 1, by - 16, 2, 16); c.beginPath(); c.moveTo(bx + 1, by - 16); c.lineTo(bx + 11, by - 5); c.lineTo(bx + 1, by - 5); c.fill();
+  // ---- 地面与道路
+  const gh = TOWN_ROWS * (TILE + GAP) - GAP;
+  c.fillStyle = ['#a9c58a', '#8fbb6a', '#c9ad74', '#dfe3e0'][season];
+  c.fillRect(0, gy - 6, LW, gh + 12);
+  c.fillStyle = '#dcc9a0';
+  for (let row = 0; row <= TOWN_ROWS; row++) c.fillRect(gx - 8, gy + row * (TILE + GAP) - GAP - 1, gw + 16, GAP + 2);
+  for (let col = 0; col <= TOWN_COLS; col++) c.fillRect(gx + col * (TILE + GAP) - GAP - 1, gy - 4, GAP + 2, gh + 8);
   const rows = openTownRows(st);
+  const festive = app.festive;
+  let working = 0;
   for (let i = 0; i < TOWN_COLS * TOWN_ROWS; i++) {
     const col = tileCol(i), row = tileRow(i);
     const x = gx + col * (TILE + GAP), y = gy + row * (TILE + GAP);
     const open = row < rows;
     const b = st.buildings[i];
-    ui.rrect(x, y, TILE, TILE, 8, open ? 'rgba(236,226,196,0.92)' : 'rgba(120,110,90,0.55)', open ? C.line : undefined);
-    if (!open) { ui.text(`第${row - 1}章后`, x + TILE / 2, y + TILE / 2, { size: 11, color: '#e8e0cc', align: 'center', base: 'middle' }); continue; }
+    const artH = TILE - LABEL;
+    c.fillStyle = open ? ['#b6d094', '#9cc474', '#d2b67e', '#e8ecea'][season] : 'rgba(110,104,94,0.8)';
+    c.beginPath(); c.rect(x, y, TILE, TILE); c.fill();
+    if (!open) {
+      c.fillStyle = 'rgba(70,64,56,0.7)'; for (let k = 0; k < 5; k++) { c.beginPath(); c.ellipse(x + 12 + ((k * 17 + i * 5) % 44), y + 16 + ((k * 13 + i) % 30), 7, 4, 0.4, 0, 6.3); c.fill(); }
+      ui.text(`第${row - 1}章后`, x + TILE / 2, y + TILE / 2, { size: 11, color: '#f0e8d4', align: 'center', base: 'middle', bold: true });
+      continue;
+    }
+    c.save(); c.beginPath(); c.rect(x, y, TILE, artH); c.clip();
     if (b) {
       const def = BUILDING_BY_ID[b.id];
-      c.save(); c.beginPath(); c.rect(x, y, TILE, TILE); c.clip();
-      drawBuilding(c, x, y + 2, TILE, b.id, b.level, def.color, app.t, b.level === 0);
-      c.restore();
-      ui.rrect(x + 3, y + 3, 26, 15, 7, 'rgba(60,45,30,0.75)');
-      ui.text(b.level === 0 ? '废' : `${b.level}级`, x + 16, y + 10.5, { size: 10, color: '#fff', align: 'center', base: 'middle', bold: true });
-      ui.text(def.name, x + TILE / 2, y + TILE - 13, { size: 11, bold: true, align: 'center', color: C.ink });
-      const w = def.post ? residentAt(st, b.id) : null;
-      if (w) drawPortrait(c, x + TILE - 22, y + 3, 19, RESIDENT_BY_ID[w].look);
-      if (activeAdjacency(st, i).length) { c.fillStyle = C.green; c.beginPath(); c.arc(x + TILE - 8, y + TILE - 8, 5, 0, 6.3); c.fill(); ui.text('+', x + TILE - 8, y + TILE - 8, { size: 10, color: '#fff', align: 'center', base: 'middle', bold: true }); }
-      if (def.recipes && w === null && b.level > 0) { ui.text('无人', x + TILE - 6, y + 22, { size: 10, color: C.red, align: 'right', bold: true }); }
+      drawBuilding(c, x + 4, y + 3, TILE - 8, b.id, b.level, def.color, app.t, b.level === 0);
     } else {
-      ui.text('+', x + TILE / 2, y + TILE / 2, { size: 24, color: C.ink3, align: 'center', base: 'middle' });
+      // 空地：随机的树、花、草
+      const kind = (i * 7 + 3) % 5;
+      if (kind === 0 || kind === 3) drawTree(c, x + 22 + (i % 3) * 8, y + artH - 8, 30, season, i, app.t);
+      if (kind === 1) { drawFlowers(c, x + 20, y + artH - 12, season, i); drawFlowers(c, x + 38, y + artH - 20, season, i + 2); }
+      drawGrassTuft(c, x + 12, y + artH - 6, season, i); drawGrassTuft(c, x + 50, y + artH - 10, season, i + 1);
+      ui.text('+', x + TILE - 14, y + 4, { size: 16, color: 'rgba(90,70,40,0.45)', align: 'center' });
+    }
+    c.restore();
+    // 固定底栏：名字
+    ui.rrect(x, y + artH, TILE, LABEL, 4, b ? 'rgba(70,54,38,0.86)' : 'rgba(110,96,70,0.45)');
+    ui.text(b ? BUILDING_BY_ID[b.id].name : '空地', x + TILE / 2, y + artH + LABEL / 2, { size: 11, bold: true, color: '#fff', align: 'center', base: 'middle' });
+    if (b) {
+      const def = BUILDING_BY_ID[b.id];
+      ui.rrect(x + 3, y + 3, 26, 14, 7, 'rgba(60,45,30,0.78)');
+      ui.text(b.level === 0 ? '废' : `${b.level}级`, x + 16, y + 10, { size: 10, color: '#fff', align: 'center', base: 'middle', bold: true });
+      const w = def.post ? residentAt(st, b.id) : null;
+      if (w) { drawPortrait(c, x + TILE - 22, y + 3, 19, RESIDENT_BY_ID[w].look); working++; }
+      if (activeAdjacency(st, i).length) { c.fillStyle = C.green; c.beginPath(); c.arc(x + TILE - 8, y + artH - 8, 5, 0, 6.3); c.fill(); ui.text('+', x + TILE - 8, y + artH - 8, { size: 10, color: '#fff', align: 'center', base: 'middle', bold: true }); }
+      if (def.recipes && w === null && b.level > 0) ui.text('无人', x + TILE - 5, y + 22, { size: 10, color: C.red, align: 'right', bold: true });
+      if (festive && ['house', 'temple', 'dock', 'market', 'school'].includes(b.id)) { drawLantern(c, x + 8, y + 20, 12, app.t + i, '#c8382c'); drawLantern(c, x + TILE - 10, y + 20, 12, app.t + i + 1, '#d8452c'); }
     }
     if (app.sel.tile === i) { c.strokeStyle = C.orange; c.lineWidth = 2.5; c.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2); }
     if (ui.hit('tile:' + i, b ? BUILDING_BY_ID[b.id].name : '空地', x, y, TILE, TILE)) { app.sel.tile = i; app.sfx('tap'); openTile(app, i); }
   }
-  const by = gy + TOWN_ROWS * (TILE + GAP) + 6;
-  ui.para(`人口 ${st.pop}/${popCap(st)}。点空地建造，点建筑升级、派人、选配方。绿点＝相邻加成生效。`, 12, by, LW - 24, { size: 12, lh: 17, color: C.ink2 });
+  // ---- 街上走动的居民
+  const present = RESIDENTS.filter((rr) => st.residents[rr.id].present);
+  present.forEach((rr, k) => {
+    const rs = st.residents[rr.id];
+    const home = rs.post ? st.buildings.findIndex((b) => b && b.id === rs.post && b.level > 0) : -1;
+    let px: number, py: number, dir = 1;
+    if (home >= 0) {
+      const hx = gx + tileCol(home) * (TILE + GAP) + TILE / 2, hy = gy + tileRow(home) * (TILE + GAP) + TILE + 1;
+      const ph = Math.sin(app.t * 0.9 + k * 1.7); px = hx + ph * 22; py = hy; dir = Math.cos(app.t * 0.9 + k * 1.7) >= 0 ? 1 : -1;
+    } else {
+      const lane = (k * 2 + 1) % (TOWN_ROWS + 1);
+      const span = gw + 10; const phase = (app.t * 10 + k * 97) % (span * 2);
+      px = gx - 4 + (phase < span ? phase : span * 2 - phase); dir = phase < span ? 1 : -1;
+      py = gy + lane * (TILE + GAP) - GAP + 1;
+    }
+    drawWalker(c, px, py + 2, 16, rr.look, app.t + k, dir, home >= 0);
+  });
+  // ---- 简报
+  const by2 = gy + gh + 12;
+  ui.rrect(8, by2 - 6, LW - 16, r.y + r.h - by2 + 8, 12, 'rgba(244,236,216,0.93)', C.line);
+  ui.text(`点空地建造，点建筑升级、派人；绿点＝相邻加成。在岗 ${working} 人。`, 18, by2 + 2, { size: 11.5, color: C.ink2, max: LW - 36 });
+  drawBriefing(app, ui, 16, by2 + 22, LW - 32, r.y + r.h - by2 - 26, 'brief-town');
 }
 function popCap(st: GameState): number { let cap = 6; for (const b of st.buildings) if (b && b.id === 'house') cap += b.level * 4; return cap; }
 

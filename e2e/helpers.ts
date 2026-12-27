@@ -15,6 +15,17 @@ export async function click(page: Page, key: string): Promise<void> {
   await page.mouse.click(b.cx, b.cy);
   await page.waitForTimeout(60);
 }
+/** 目标按钮在滚动区外时，先滚动再点 */
+export async function clickScroll(page: Page, key: string): Promise<void> {
+  for (let i = 0; i < 25; i++) {
+    const b = (await buttons(page)).find((x) => x.id === key || x.label === key);
+    if (b) { await page.mouse.click(b.cx, b.cy); await page.waitForTimeout(60); return; }
+    await page.mouse.move(195, 420);
+    await page.mouse.wheel(0, 260);
+    await page.waitForTimeout(80);
+  }
+  throw new Error(`滚动后仍找不到按钮 ${key}`);
+}
 export async function has(page: Page, key: string): Promise<boolean> {
   return (await buttons(page)).some((x) => x.id === key || x.label === key);
 }
@@ -30,4 +41,16 @@ export async function skipIntro(page: Page): Promise<void> {
     else break;
   }
   if (await has(page, 'choice:go')) await click(page, 'choice:go');
+}
+
+/** 事件弹窗（随机事件）会挡住界面：逐个点掉，选最后一个（保守选项） */
+export async function dismissStories(page: Page): Promise<void> {
+  for (let i = 0; i < 12; i++) {
+    const bs = await buttons(page);
+    const choices = bs.filter((b) => b.id.startsWith('choice:'));
+    if (bs.some((b) => b.id === 'story:close')) await click(page, 'story:close');
+    else if (bs.some((b) => b.id === 'story:next')) await click(page, 'story:next');
+    else if (choices.length) { const c = choices[choices.length - 1]; await page.mouse.click(c.cx, c.cy); await page.waitForTimeout(80); }
+    else return;
+  }
 }

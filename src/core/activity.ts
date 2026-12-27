@@ -209,6 +209,13 @@ export function finishActivity(st: GameState, picks: Record<string, string>): Pl
   act.stage = 1;
   return res;
 }
+/** 小玩法界面已经调用过 spec.submit，这里只记录结果 */
+export function markActivityDone(st: GameState, res: PlayResult): void {
+  const act = st.activity;
+  if (!act) return;
+  act.result = { score: res.score, rank: 0, text: res.text };
+  act.stage = 1;
+}
 export function activityPending(st: GameState): { def: ActivityDef; act: ActivityState } | null {
   const act = st.activity;
   if (!act || act.stage !== 0) return null;

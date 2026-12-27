@@ -42,28 +42,57 @@ export function weatherFx(c: Ctx, w: number, h: number, weather: string, t: numb
 }
 
 export function drawCrop(c: Ctx, cx: number, cy: number, s: number, def: CropDef, prog: number, ripe: boolean, t: number): void {
-  const col = ripe ? def.ripe : def.color;
-  const sway = Math.sin(t * 2 + cx * 0.1) * (ripe ? 1.2 : 0.5);
-  c.save(); c.translate(cx, cy);
+  // 阶段：0 种子/嫩芽(<0.25)  1 幼苗(<0.55)  2 长成(<1)  3 成熟
+  const stage = ripe ? 3 : prog < 0.25 ? 0 : prog < 0.55 ? 1 : 2;
   const k = s / 40;
-  c.lineCap = 'round';
-  if (prog < 0.18) { // 种子 / 嫩芽
-    c.fillStyle = '#5a3f2a'; c.beginPath(); c.arc(0, 4 * k, 2.2 * k, 0, 6.3); c.fill();
-    c.strokeStyle = col; c.lineWidth = 2 * k; c.beginPath(); c.moveTo(0, 4 * k); c.lineTo(sway * 0.3, -2 * k); c.stroke();
-  } else {
-    const n = def.family === 'grain' ? 5 : def.family === 'veg' ? 4 : 3;
-    const hgt = (8 + 18 * prog) * k;
+  const sway = Math.sin(t * 2 + cx * 0.1) * (stage === 3 ? 1.4 : 0.6);
+  const leaf = def.color, gold = def.ripe;
+  c.save(); c.translate(cx, cy + 6 * k); c.lineCap = 'round';
+  const stem = (dx: number, h: number, w: number, col: string, bend = 1) => {
+    c.strokeStyle = col; c.lineWidth = w * k; c.beginPath(); c.moveTo(dx * k, 0); c.quadraticCurveTo(dx * k + sway * 0.4, -h * 0.5 * k, dx * k + sway * bend + (dx > 0 ? 1.5 : dx < 0 ? -1.5 : 0) * k, -h * k); c.stroke();
+  };
+  const fam = def.family;
+  if (stage === 0) {
+    c.fillStyle = '#6b4a30'; c.beginPath(); c.ellipse(0, 1 * k, 3 * k, 1.6 * k, 0, 0, 6.3); c.fill();
+    c.strokeStyle = leaf; c.lineWidth = 2 * k; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -4 * k); c.stroke();
+    c.fillStyle = leaf; c.beginPath(); c.ellipse(-2.4 * k, -5 * k, 2.6 * k, 1.3 * k, -0.5, 0, 6.3); c.ellipse(2.4 * k, -5 * k, 2.6 * k, 1.3 * k, 0.5, 0, 6.3); c.fill();
+  } else if (fam === 'grain') {
+    const n = stage === 1 ? 3 : 5, h = stage === 1 ? 12 : stage === 2 ? 20 : 24;
     for (let i = 0; i < n; i++) {
-      const dx = (i - (n - 1) / 2) * 6 * k;
-      c.strokeStyle = col; c.lineWidth = (def.family === 'veg' ? 4 : 2) * k;
-      c.beginPath(); c.moveTo(dx, 8 * k); c.quadraticCurveTo(dx + sway, 0, dx + sway * 1.6 + (i - 2) * 1.2 * k, 8 * k - hgt); c.stroke();
-      if (def.family === 'grain' && prog > 0.6) { c.fillStyle = ripe ? def.ripe : '#c8c070'; c.beginPath(); c.ellipse(dx + sway * 1.6, 8 * k - hgt - 2 * k, 2 * k, 4 * k, 0, 0, 6.3); c.fill(); }
+      const dx = (i - (n - 1) / 2) * 5.5;
+      stem(dx, h + (i % 2) * 2, 1.7, stage === 3 ? '#b8a850' : leaf);
+      if (stage >= 2) {
+        c.fillStyle = stage === 3 ? gold : '#8fb060';
+        c.beginPath(); c.ellipse(dx * k + sway * 1.2, -(h + (i % 2) * 2 + 3) * k, 1.9 * k, (stage === 3 ? 5.5 : 4) * k, 0.15, 0, 6.3); c.fill();
+        if (stage === 3) { c.strokeStyle = gold; c.lineWidth = 0.7 * k; for (let j = 0; j < 3; j++) { c.beginPath(); c.moveTo(dx * k + sway * 1.2, -(h + 4) * k + j * 2 * k); c.lineTo(dx * k + sway * 1.2 + 3 * k, -(h + 8) * k + j * 2 * k); c.stroke(); } }
+      } else { c.fillStyle = leaf; c.beginPath(); c.ellipse(dx * k - 2 * k, -h * 0.5 * k, 3 * k, 1.2 * k, -0.6, 0, 6.3); c.fill(); }
     }
-    if (def.family === 'melon' && prog > 0.5) { c.fillStyle = ripe ? '#7fb050' : '#4f8a3f'; c.beginPath(); c.ellipse(0, 8 * k, 9 * k, 6 * k, 0, 0, 6.3); c.fill(); c.strokeStyle = '#3f6e32'; c.lineWidth = k; c.beginPath(); c.moveTo(-4 * k, 4 * k); c.lineTo(-4 * k, 12 * k); c.moveTo(3 * k, 3 * k); c.lineTo(3 * k, 13 * k); c.stroke(); }
-    if (def.family === 'legume' && prog > 0.5) { c.fillStyle = ripe ? '#b8d070' : '#7aa050'; for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(-6 * k + i * 6 * k, 0, 1.6 * k, 4 * k, 0.5, 0, 6.3); c.fill(); } }
-    if (def.family === 'leaf' && prog > 0.5) { c.fillStyle = '#9ac860'; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(-6 * k + i * 4 * k, -2 * k + (i % 2) * 3 * k, 2 * k, 0, 6.3); c.fill(); } }
-    if (def.id === 'luo' && prog > 0.5) { c.fillStyle = '#efe6d4'; c.beginPath(); c.ellipse(0, 11 * k, 4 * k, 7 * k, 0, 0, 6.3); c.fill(); }
+  } else if (fam === 'veg') {
+    const r = stage === 1 ? 6 : stage === 2 ? 9 : 11;
+    for (let i = 0; i < (stage === 1 ? 4 : 7); i++) {
+      const a = (i / (stage === 1 ? 4 : 7)) * 6.283 + 0.3;
+      c.fillStyle = i % 2 ? leaf : gold; c.beginPath(); c.ellipse(Math.cos(a) * r * 0.45 * k, -r * 0.55 * k + Math.sin(a) * r * 0.25 * k, r * 0.5 * k, r * 0.28 * k, a, 0, 6.3); c.fill();
+    }
+    if (def.id === 'luo' && stage >= 2) { c.fillStyle = '#efe6d4'; c.beginPath(); c.ellipse(0, 3 * k, 3.5 * k, stage === 3 ? 6 * k : 4 * k, 0, 0, 6.3); c.fill(); }
+  } else if (fam === 'legume') {
+    for (let i = -1; i <= 1; i++) { stem(i * 7, stage === 1 ? 10 : 18, 1.6, leaf); c.fillStyle = leaf; c.beginPath(); c.ellipse(i * 7 * k - 2 * k, -(stage === 1 ? 6 : 12) * k, 3 * k, 1.5 * k, -0.5, 0, 6.3); c.fill(); }
+    if (stage >= 2) for (let i = -1; i <= 1; i++) { c.fillStyle = stage === 3 ? '#c8d878' : '#7aa050'; c.beginPath(); c.ellipse(i * 7 * k + 2 * k, -9 * k, 1.5 * k, (stage === 3 ? 5 : 3.5) * k, 0.4, 0, 6.3); c.fill(); }
+  } else if (fam === 'melon') {
+    c.strokeStyle = leaf; c.lineWidth = 1.6 * k; c.beginPath(); c.moveTo(-14 * k, 4 * k); c.bezierCurveTo(-6 * k, -6 * k, 4 * k, 8 * k, 14 * k, -2 * k); c.stroke();
+    c.fillStyle = leaf; for (let i = 0; i < (stage === 1 ? 2 : 4); i++) { c.beginPath(); c.ellipse((-10 + i * 7) * k, (-2 + (i % 2) * 5) * k, 4 * k, 2.4 * k, 0.4, 0, 6.3); c.fill(); }
+    if (stage >= 2) { const r = stage === 3 ? 8 : 5; c.fillStyle = stage === 3 ? '#86c056' : '#4f8a3f'; c.beginPath(); c.ellipse(2 * k, 4 * k, r * k, r * 0.78 * k, 0, 0, 6.3); c.fill(); c.strokeStyle = stage === 3 ? '#4a7a32' : '#3a6a2a'; c.lineWidth = 0.9 * k; for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo((2 + i * 3) * k, (4 - r * 0.7) * k); c.lineTo((2 + i * 3) * k, (4 + r * 0.7) * k); c.stroke(); } }
+  } else if (fam === 'leaf') { // 茶
+    c.fillStyle = '#6a4e34'; c.fillRect(-1 * k, -4 * k, 2 * k, 6 * k);
+    const r = stage === 1 ? 8 : 12;
+    c.fillStyle = stage === 3 ? '#6bab52' : leaf; c.beginPath(); c.ellipse(0, -(r * 0.7) * k, r * k, r * 0.7 * k, 0, 0, 6.3); c.fill();
+    if (stage >= 2) { c.fillStyle = stage === 3 ? '#b8e070' : '#9ac860'; for (let i = 0; i < 6; i++) { c.beginPath(); c.ellipse((-7 + i * 3) * k, (-14 + (i % 3) * 3) * k, 1.7 * k, 3 * k, 0.4, 0, 6.3); c.fill(); } }
+  } else { // 麻、艾：直立多叶
+    const h = stage === 1 ? 12 : stage === 2 ? 20 : 26;
+    for (let i = -1; i <= 1; i++) { stem(i * 6, h - Math.abs(i) * 3, 1.6, stage === 3 ? '#9aaa60' : leaf); }
+    c.fillStyle = stage === 3 ? gold : leaf;
+    for (let i = -1; i <= 1; i++) for (let j = 0; j < (stage === 1 ? 2 : 4); j++) { c.beginPath(); c.ellipse(i * 6 * k + (j % 2 ? 3 : -3) * k, -(4 + j * 5) * k, 3.2 * k, 1.3 * k, j % 2 ? 0.6 : -0.6, 0, 6.3); c.fill(); }
   }
+  if (stage === 3) { c.globalAlpha = 0.07 + 0.05 * Math.sin(t * 3 + cx); c.fillStyle = "#fff2a0"; c.beginPath(); c.arc(0, -10 * k, 14 * k, 0, 6.3); c.fill(); c.globalAlpha = 1; }
   c.restore();
 }
 
@@ -248,4 +277,125 @@ export function drawFirework(c: Ctx, x: number, y: number, t: number, seed: numb
   c.fillStyle = cols[seed % 4]; c.globalAlpha = Math.max(0, a);
   for (let i = 0; i < 14; i++) { const ang = (i / 14) * 6.283; c.beginPath(); c.arc(x + Math.cos(ang) * r, y + Math.sin(ang) * r + ph * 8, 1.8, 0, 6.3); c.fill(); }
   c.globalAlpha = 1;
+}
+
+// ====================== 场景与季节 ======================
+export const TREE_COL: string[][] = [
+  ['#7fb069', '#f2b8c6'], // 春：新绿 + 花
+  ['#4f8a45', '#6aa356'], // 夏：浓绿
+  ['#d98c3a', '#c0602a'], // 秋：橙黄
+  ['#8a7a68', '#f4f4f0'], // 冬：枯枝 + 雪
+];
+export function drawTree(c: Ctx, x: number, y: number, s: number, season: number, seed: number, t: number): void {
+  const k = s / 40, sway = Math.sin(t * 1.2 + seed) * 0.8;
+  c.save(); c.translate(x, y);
+  c.fillStyle = 'rgba(60,45,30,0.15)'; c.beginPath(); c.ellipse(0, 1, 12 * k, 3 * k, 0, 0, 6.3); c.fill();
+  c.fillStyle = '#6a4e34'; c.fillRect(-2 * k, -14 * k, 4 * k, 15 * k);
+  const [a, b] = TREE_COL[season];
+  if (season === 3) {
+    c.strokeStyle = a; c.lineWidth = 2 * k; c.lineCap = 'round';
+    for (const [dx, dy] of [[-10, -26], [0, -32], [10, -25], [-5, -20], [6, -20]]) { c.beginPath(); c.moveTo(0, -12 * k); c.lineTo(dx * k + sway, dy * k); c.stroke(); }
+    c.fillStyle = b; for (const [dx, dy] of [[-10, -27], [0, -33], [10, -26]]) { c.beginPath(); c.ellipse(dx * k + sway, dy * k, 5 * k, 2.5 * k, 0, 0, 6.3); c.fill(); }
+  } else {
+    c.fillStyle = a;
+    for (const [dx, dy, r] of [[0, -26, 13], [-9, -19, 9], [9, -19, 9]]) { c.beginPath(); c.arc(dx * k + sway, dy * k, r * k, 0, 6.3); c.fill(); }
+    c.fillStyle = b; c.globalAlpha = 0.85;
+    for (let i = 0; i < 6; i++) { c.beginPath(); c.arc((-8 + ((i * 7) % 17)) * k + sway, (-30 + ((i * 5) % 14)) * k, (season === 0 ? 2.2 : 3) * k, 0, 6.3); c.fill(); }
+    c.globalAlpha = 1;
+  }
+  c.restore();
+}
+export function drawHills(c: Ctx, x: number, y: number, w: number, h: number, season: number): void {
+  const far = ['#b9cfb8', '#a5c4a0', '#d0b890', '#c8d0d4'][season], near = ['#9dbd8f', '#82ae78', '#c2a070', '#b4bec2'][season];
+  c.fillStyle = far; c.beginPath(); c.moveTo(x, y + h); c.lineTo(x, y + h * 0.5);
+  c.quadraticCurveTo(x + w * 0.15, y + h * 0.05, x + w * 0.32, y + h * 0.45); c.quadraticCurveTo(x + w * 0.5, y + h * 0.1, x + w * 0.7, y + h * 0.5); c.quadraticCurveTo(x + w * 0.88, y + h * 0.2, x + w, y + h * 0.45);
+  c.lineTo(x + w, y + h); c.fill();
+  c.fillStyle = near; c.beginPath(); c.moveTo(x, y + h); c.lineTo(x, y + h * 0.75);
+  c.quadraticCurveTo(x + w * 0.25, y + h * 0.4, x + w * 0.5, y + h * 0.75); c.quadraticCurveTo(x + w * 0.75, y + h * 0.5, x + w, y + h * 0.7); c.lineTo(x + w, y + h); c.fill();
+  if (season === 3) { c.fillStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.moveTo(x + w * 0.24, y + h * 0.2); c.quadraticCurveTo(x + w * 0.32, y + h * 0.1, x + w * 0.4, y + h * 0.28); c.lineTo(x + w * 0.24, y + h * 0.3); c.fill(); }
+}
+/** 小人：头 + 衣身 + 摆动的腿，朝向 dir(±1) */
+export function drawWalker(c: Ctx, x: number, y: number, s: number, look: ResidentDef['look'], t: number, dir: number, working = false): void {
+  const k = s / 16;
+  const step = Math.sin(t * 8 + x * 0.3);
+  c.save(); c.translate(x, y); c.scale(dir, 1);
+  c.fillStyle = 'rgba(50,40,30,0.18)'; c.beginPath(); c.ellipse(0, 1, 5 * k, 1.8 * k, 0, 0, 6.3); c.fill();
+  c.strokeStyle = '#4a3a2e'; c.lineWidth = 1.6 * k; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(-1 * k, -4 * k); c.lineTo(-1 * k + step * 2 * k, 0); c.moveTo(1 * k, -4 * k); c.lineTo(1 * k - step * 2 * k, 0); c.stroke();
+  c.fillStyle = look.robe; c.beginPath(); c.moveTo(-3.5 * k, -4 * k); c.lineTo(-2.5 * k, -11 * k); c.lineTo(2.5 * k, -11 * k); c.lineTo(3.5 * k, -4 * k); c.fill();
+  c.fillStyle = look.skin; c.beginPath(); c.arc(0, -13.5 * k, 3 * k, 0, 6.3); c.fill();
+  c.fillStyle = look.hair; c.beginPath(); c.arc(0, -14.5 * k, 3.1 * k, Math.PI, 0); c.fill();
+  if (look.style === 3) { c.fillStyle = '#b8a070'; c.beginPath(); c.ellipse(0, -15.5 * k, 5 * k, 1.4 * k, 0, 0, 6.3); c.fill(); }
+  if (working) { c.strokeStyle = '#6a4e34'; c.lineWidth = 1.2 * k; c.beginPath(); c.moveTo(3 * k, -9 * k); c.lineTo(7 * k, -3 * k + step * k); c.stroke(); }
+  c.restore();
+}
+export function drawFence(c: Ctx, x: number, y: number, w: number, col = '#8a6a48'): void {
+  c.strokeStyle = col; c.lineWidth = 1.6;
+  c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x + w, y - 5); c.moveTo(x, y - 2); c.lineTo(x + w, y - 2); c.stroke();
+  for (let px = x; px <= x + w; px += 12) { c.beginPath(); c.moveTo(px, y - 8); c.lineTo(px, y + 1); c.stroke(); }
+}
+export function drawGrassTuft(c: Ctx, x: number, y: number, season: number, seed: number): void {
+  c.strokeStyle = ['#7fa860', '#5f9a48', '#b09050', '#c0c4c0'][season]; c.lineWidth = 1.2; c.beginPath();
+  for (let i = 0; i < 3; i++) { const dx = (i - 1) * 3 + ((seed * 7) % 3); c.moveTo(x + dx, y); c.lineTo(x + dx - 1, y - 5 - (i % 2) * 2); }
+  c.stroke();
+}
+export function drawFlowers(c: Ctx, x: number, y: number, season: number, seed: number): void {
+  if (season === 3) return;
+  const col = season === 0 ? ['#f2a0b8', '#f8e070', '#fff'] : season === 1 ? ['#f8d060', '#e88060', '#fff'] : ['#e8a040', '#c85030', '#f0d070'];
+  for (let i = 0; i < 3; i++) { c.fillStyle = col[(seed + i) % 3]; c.beginPath(); c.arc(x + i * 5 - 4, y + ((seed + i * 3) % 4), 1.6, 0, 6.3); c.fill(); }
+}
+
+// ====================== 底栏图标（原创线条图标）======================
+export function drawTabIcon(c: Ctx, id: string, cx: number, cy: number, s: number, col: string, accent: string): void {
+  const k = s / 24;
+  c.save(); c.translate(cx, cy); c.lineCap = 'round'; c.lineJoin = 'round';
+  c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 2 * k;
+  switch (id) {
+    case 'farm': // 田垄 + 嫩芽
+      for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-11 * k, (3 + i * 5) * k); c.lineTo(11 * k, (3 + i * 5) * k); c.stroke(); }
+      c.strokeStyle = accent; c.beginPath(); c.moveTo(0, 1 * k); c.lineTo(0, -8 * k); c.stroke();
+      c.fillStyle = accent; c.beginPath(); c.ellipse(-4 * k, -8 * k, 4 * k, 2 * k, -0.6, 0, 6.3); c.ellipse(4 * k, -10 * k, 4 * k, 2 * k, 0.6, 0, 6.3); c.fill();
+      break;
+    case 'town': // 小屋
+      c.beginPath(); c.moveTo(-10 * k, -1 * k); c.lineTo(0, -10 * k); c.lineTo(10 * k, -1 * k); c.stroke();
+      c.beginPath(); c.rect(-7 * k, -1 * k, 14 * k, 11 * k); c.stroke();
+      c.fillStyle = accent; c.fillRect(-2 * k, 3 * k, 4 * k, 7 * k);
+      break;
+    case 'people': // 两个人
+      c.beginPath(); c.arc(-4 * k, -5 * k, 3.6 * k, 0, 6.3); c.stroke();
+      c.beginPath(); c.moveTo(-11 * k, 10 * k); c.quadraticCurveTo(-4 * k, -1 * k, 3 * k, 10 * k); c.stroke();
+      c.strokeStyle = accent; c.beginPath(); c.arc(6 * k, -3 * k, 3 * k, 0, 6.3); c.stroke();
+      c.beginPath(); c.moveTo(1 * k, 10 * k); c.quadraticCurveTo(6 * k, 2 * k, 11 * k, 10 * k); c.stroke();
+      break;
+    case 'market': // 带遮阳篷的摊
+      for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? col : accent; c.beginPath(); c.moveTo((-11 + i * 5.5) * k, -9 * k); c.lineTo((-5.5 + i * 5.5) * k, -9 * k); c.lineTo((-5.5 + i * 5.5) * k, -2 * k); c.lineTo((-11 + i * 5.5) * k, -2 * k); c.fill(); }
+      c.strokeStyle = col; c.beginPath(); c.moveTo(-9 * k, -2 * k); c.lineTo(-9 * k, 10 * k); c.moveTo(9 * k, -2 * k); c.lineTo(9 * k, 10 * k); c.moveTo(-10 * k, 4 * k); c.lineTo(10 * k, 4 * k); c.stroke();
+      break;
+    case 'quest': // 卷轴
+      c.beginPath(); c.rect(-7 * k, -9 * k, 14 * k, 18 * k); c.stroke();
+      c.strokeStyle = accent; c.lineWidth = 1.6 * k; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-4 * k, (-4 + i * 4.5) * k); c.lineTo(4 * k, (-4 + i * 4.5) * k); c.stroke(); }
+      c.strokeStyle = col; c.lineWidth = 2.4 * k; c.beginPath(); c.moveTo(-9 * k, -9 * k); c.lineTo(9 * k, -9 * k); c.moveTo(-9 * k, 9 * k); c.lineTo(9 * k, 9 * k); c.stroke();
+      break;
+    default: // 更多：灯笼
+      c.beginPath(); c.ellipse(0, 0, 7 * k, 8 * k, 0, 0, 6.3); c.stroke();
+      c.beginPath(); c.moveTo(-3 * k, -8 * k); c.lineTo(3 * k, -8 * k); c.moveTo(-3 * k, 8 * k); c.lineTo(3 * k, 8 * k); c.moveTo(0, -8 * k); c.lineTo(0, -11 * k); c.stroke();
+      c.strokeStyle = accent; c.beginPath(); c.moveTo(-3 * k, -7 * k); c.quadraticCurveTo(-5 * k, 0, -3 * k, 7 * k); c.moveTo(3 * k, -7 * k); c.quadraticCurveTo(5 * k, 0, 3 * k, 7 * k); c.stroke();
+  }
+  c.restore();
+}
+
+/** 电脑宽屏时两侧的水墨背景（屏幕坐标，不随游戏缩放） */
+export function drawBackdrop(c: Ctx, w: number, h: number, t: number): void {
+  const g = c.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#2d3a36'); g.addColorStop(0.6, '#3b4a42'); g.addColorStop(1, '#4a4636');
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = 'rgba(180,200,185,0.10)'; c.beginPath(); c.moveTo(0, h * 0.62);
+  for (let x = 0; x <= w; x += 40) c.lineTo(x, h * 0.62 - 50 - 60 * Math.abs(Math.sin(x * 0.004 + 1)) - 30 * Math.sin(x * 0.011));
+  c.lineTo(w, h); c.lineTo(0, h); c.fill();
+  c.fillStyle = 'rgba(140,175,160,0.14)'; c.beginPath(); c.moveTo(0, h * 0.75);
+  for (let x = 0; x <= w; x += 40) c.lineTo(x, h * 0.75 - 30 * Math.abs(Math.sin(x * 0.006 + 2)) - 12 * Math.sin(x * 0.02));
+  c.lineTo(w, h); c.lineTo(0, h); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,0.08)'; c.lineWidth = 1.5; c.beginPath();
+  for (let i = 0; i < 10; i++) { const x = ((i * 173 + t * 14) % (w + 60)) - 30, y = h * 0.86 + (i % 4) * 14; c.moveTo(x, y); c.lineTo(x + 40, y); }
+  c.stroke();
 }

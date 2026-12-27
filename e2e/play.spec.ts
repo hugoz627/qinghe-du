@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { advance, click, has, skipIntro, state } from './helpers';
+import { advance, click, clickScroll, dismissStories, has, skipIntro, state } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
@@ -29,9 +29,10 @@ test('正式局：开荒、播种、浇水、收获、建造', async ({ page }) 
   st = await state(page);
   expect(st.plots[0].growth).toBeGreaterThan(3);
 
+  await dismissStories(page);
   await click(page, 'tab:town');
   await click(page, 'tile:7');
-  await click(page, 'build:granary');
+  await clickScroll(page, 'build:granary');
   st = await state(page);
   expect(st.buildings[7]?.id).toBe('granary');
 });
@@ -56,15 +57,15 @@ test('体验模式：始终有标记，满级、跳季节、章节全开，且�
   await click(page, 'title:new-trial'); await skipIntro(page);
   expect(await has(page, '体验模式')).toBe(true);
   for (const tab of ['tab:farm', 'tab:town', 'tab:people', 'tab:market', 'tab:quest', 'tab:more']) { await click(page, tab); }
-  await click(page, 'more:trial'); await click(page, 'trial:all');
+  await click(page, 'more:trial'); await clickScroll(page, 'trial:all');
   let st = await state(page);
   expect(st.mode).toBe('trial');
   expect(st.coin).toBeGreaterThan(1e6);
   expect(st.residents.shen.level).toBe(10);
-  await click(page, 'trial:season3');
+  await clickScroll(page, 'trial:season3');
   st = await state(page);
   expect(Math.floor((st.day % 96) / 24)).toBe(3);
-  await click(page, 'trial:ch4');
+  await clickScroll(page, 'trial:ch4');
   st = await state(page);
   expect(st.chapter).toBe(4);
   await click(page, 'popup:close0');
@@ -88,11 +89,35 @@ test('导入存档：体验存档进体验槽', async ({ page }) => {
 
 test('章节抉择：第一章目标达成后出现抉择', async ({ page }) => {
   await click(page, 'title:new-trial'); await skipIntro(page);
-  await click(page, 'tab:more'); await click(page, 'more:trial'); await click(page, 'trial:all'); await click(page, 'popup:close0');
+  await click(page, 'tab:more'); await click(page, 'more:trial'); await clickScroll(page, 'trial:all'); await click(page, 'popup:close0');
   await click(page, 'tab:farm');
-  await click(page, 'tab:more'); await click(page, 'more:trial'); await click(page, 'trial:ch0'); await click(page, 'popup:close0');
+  await click(page, 'tab:more'); await click(page, 'more:trial'); await clickScroll(page, 'trial:ch0'); await click(page, 'popup:close0');
   // 体验局把章节设为 0 并进入 play，满级后目标会很快达成（人口、田、住宅）；收获与口粮需要玩一下
   await advance(page, 1);
   const st = await state(page);
   expect(['play', 'finale']).toContain(st.chapterStage);
+});
+
+test('春节：体验模式可开启并逐日跳转，小玩法可完成且奖励只发一次', async ({ page }) => {
+  await click(page, 'title:new-trial'); await skipIntro(page);
+  await click(page, 'tab:more'); await click(page, 'more:trial');
+  await clickScroll(page, 'trial:fest:spring');
+  await clickScroll(page, 'trial:stage:chunlian');
+  await click(page, 'popup:close0');
+  expect(await has(page, '体验模式')).toBe(true);
+  await click(page, 'tab:quest'); await click(page, 'qtab:1');
+  await clickScroll(page, 'stage:spring:chunlian');
+  for (let i = 0; i < 5; i++) { await click(page, 'quiz:0'); await click(page, 'quiz:next'); }
+  await click(page, 'play:done');
+  let st = await state(page);
+  expect(st.festival.years.spring).toBeDefined();
+  expect(Object.keys(st.festival.done).some((k) => k.endsWith(':chunlian'))).toBe(true);
+  // 同年不能再做：该阶段显示为已完成，没有"去做"按钮
+  expect(await has(page, 'stage:spring:chunlian')).toBe(false);
+  // 逐日前进
+  await click(page, 'tab:more'); await click(page, 'more:trial');
+  await clickScroll(page, 'trial:day+');
+  await click(page, 'popup:close0');
+  st = await state(page);
+  expect(st.trial.festivalDate).not.toBeNull();
 });

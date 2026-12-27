@@ -4,13 +4,13 @@ import { TRIAL_SPEEDS, trialSetSpeed } from '../../core/trial';
 import { foodStock, goodsCount, storageCap } from '../../core/state';
 import type { App } from '../app';
 import { LW } from '../app';
-import { drawIcon } from '../art';
+import { drawIcon, drawTabIcon } from '../art';
 import { C, type Ui } from '../ui';
 
 export type TabId = 'farm' | 'town' | 'people' | 'market' | 'quest' | 'more';
 export const TABS: { id: TabId; name: string }[] = [
-  { id: 'farm', name: '田' }, { id: 'town', name: '镇' }, { id: 'people', name: '人' },
-  { id: 'market', name: '市' }, { id: 'quest', name: '事' }, { id: 'more', name: '更多' },
+  { id: 'farm', name: '农田' }, { id: 'town', name: '小镇' }, { id: 'people', name: '居民' },
+  { id: 'market', name: '集市' }, { id: 'quest', name: '事务' }, { id: 'more', name: '更多' },
 ];
 
 export function drawHud(app: App, ui: Ui): void {
@@ -56,17 +56,17 @@ export function drawHud(app: App, ui: Ui): void {
 
 export function drawTabs(app: App, ui: Ui, tabs: typeof TABS): void {
   const st = app.session!.state;
-  const h = 58 + app.safeBottom, y = app.LH - h;
+  const h = 62 + app.safeBottom, y = app.LH - h;
   ui.rect(0, y, LW, h, 'rgba(244,236,216,0.97)'); ui.rect(0, y, LW, 1, C.line);
   const w = LW / tabs.length;
   tabs.forEach((t, i) => {
     const on = app.tab === t.id;
-    if (on) ui.rrect(i * w + 6, y + 6, w - 12, 44, 10, 'rgba(93,138,74,0.2)');
-    ui.text(t.name, i * w + w / 2, y + 28, { size: t.name.length > 1 ? 15 : 20, bold: true, color: on ? C.greenD : C.ink2, align: 'center', base: 'middle' });
-    // 红点
-    const dot = (t.id === 'quest' && (st.events.pending.length > 0 || st.chapterStage === 'finale'))
-      || (t.id === 'farm' && st.plots.some((p) => p.crop && p.growth >= 1 && false));
-    if (dot) { ui.ctx.fillStyle = C.red; ui.ctx.beginPath(); ui.ctx.arc(i * w + w / 2 + 16, y + 14, 4, 0, 6.3); ui.ctx.fill(); }
+    if (on) ui.rrect(i * w + 5, y + 5, w - 10, 50, 12, 'rgba(93,138,74,0.18)');
+    drawTabIcon(ui.ctx, t.id, i * w + w / 2, y + 22, 26, on ? C.greenD : C.ink2, on ? '#c9a040' : '#a89a80');
+    ui.text(t.name, i * w + w / 2, y + 47, { size: 12, bold: true, color: on ? C.greenD : C.ink2, align: 'center', base: 'middle' });
+    const dot = (t.id === 'quest' && (st.events.pending.length > 0 || st.chapterStage === 'finale' || !!(app.session && activityOpen(app))));
+    if (dot) { ui.ctx.fillStyle = C.red; ui.ctx.beginPath(); ui.ctx.arc(i * w + w / 2 + 14, y + 10, 4.5, 0, 6.3); ui.ctx.fill(); }
     if (ui.hit('tab:' + t.id, t.name, i * w, y, w, h)) { app.tab = t.id; app.sfx('tap'); }
   });
 }
+function activityOpen(app: App): boolean { const st = app.session!.state; return !!st.activity && st.activity.stage === 0; }
