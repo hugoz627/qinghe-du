@@ -39,7 +39,7 @@ function scenery(app: App, ui: Ui, x: number, y: number, w: number, h: number): 
   const px = app.scale * app.dpr;
   c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip();
   const p = new Pen(c);
-  blit(c, sprite(`farmbg:${env.season}:${env.festive}:${Math.round(w)}x${h}`, w, h, 0, 0, px, (pp) => drawFarmBg(pp, w, h, env)), 0, 0);
+  blit(c, sprite(`farmbg:${env.season}:${env.festive}:${env.moon ? 'm' : ''}:${Math.round(w)}x${h}`, w, h, 0, 0, px, (pp) => drawFarmBg(pp, w, h, env)), 0, 0);
   drawFarmLive(p, w, h, env, app.t);
   const base = h - 14;
   // 农舍（随住宅等级）与粮仓
@@ -70,11 +70,16 @@ export function drawFarm(app: App, ui: Ui, r: Rect): void {
   const gh = FARM_ROWS * CELL + (FARM_ROWS - 1) * GAP;
   const SB = Math.max(64, Math.min(140, r.h - gh - 230));
   app.farmSB = SB; app.farmTop = r.y;
-  const wide = app.wide, PWm = wide ? Math.min(480, r.w - gw - 130) : 0;
+  const wide = app.wide;
   scenery(app, ui, wide ? r.x : 0, r.y, wide ? r.w : LW, SB);
-  const gx = wide ? r.x + Math.max(30, (r.w - (24 + gw + 12 + 50 + PWm)) / 2) + 24 : 24 + (LW - 24 - gw - 12) / 2, gy = r.y + SB + 10;
-  app.farmGX = gx;
-  const c = ui.ctx, pen = new Pen(c), px = app.scale * app.dpr;
+  // 宽屏：田块整体放大（高度、宽度都顾及），右边留给信息栏；手机不放大
+  const z = wide ? Math.max(1, Math.min(2.1, (r.h - SB - 34) / (gh + 24), (r.w - 440 - 70) / (gw + 40))) : 1;
+  const blockW = (24 + gw + 12) * z, panelW = wide ? Math.max(380, Math.min(500, r.w - blockW - 90)) : 0;
+  const X0 = wide ? r.x + Math.max(16, (r.w - blockW - 36 - panelW) / 2) : 0, Y0 = wide ? r.y + SB + 6 : 0;
+  const gx = wide ? 24 : 24 + (LW - 24 - gw - 12) / 2, gy = wide ? 10 : r.y + SB + 10;
+  app.farmGeom = { x0: X0, y0: Y0, z, gx, gy };
+  const c = ui.ctx, pen = new Pen(c), px = app.scale * app.dpr * z;
+  if (wide) { c.save(); c.translate(X0, Y0); c.scale(z, z); ui.ox += X0; ui.oy += Y0; ui.sc = z; }
   // 田块底：土埂 + 水渠
   pen.rect(gx - 8, gy - 8, gw + 16, gh + 16, 12, pen.vgrad(gy - 8, gh + 16, '#b98b58', '#8a6238'), INK, 2.8);
   pen.rect(gx - 5, gy - 5, gw + 10, gh + 10, 9, undefined, 'rgba(255,230,180,0.4)', 1.6);
@@ -124,8 +129,8 @@ export function drawFarm(app: App, ui: Ui, r: Rect): void {
   // 节庆装扮
   if (app.decor) {
     const d = app.decor, t = app.t, top = r.y, bot = gy + gh + 8, hb = r.y + SB - 10;
-    if (d === 'spring') { nightWash(pen, 0, top, LW, bot - top, 0.34); glow(pen, 58, hb - 16, 40, 0.4); glow(pen, LW - 64, hb - 16, 40, 0.4); lanternString(pen, 8, LW - 8, top + SB - 30, t, 9); fireworks(pen, 24, LW - 24, top + 4, top + SB - 20, t, 3); }
-    else if (d === 'zhongqiu') { nightWash(pen, 0, top, LW, bot - top, 0.2, '38,28,90'); bigMoon(pen, LW * 0.7, top + 34, 18); glow(pen, 58, hb - 16, 34, 0.3); lanternString(pen, 8, LW - 8, top + SB - 30, t, 7, true); }
+    if (d === 'spring') { nightWash(pen, 0, top, LW, bot - top, 0.22, '30,44,120'); glow(pen, 58, hb - 16, 48, 0.58); glow(pen, LW - 64, hb - 16, 48, 0.58); lanternString(pen, 8, LW - 8, top + SB - 30, t, 9); fireworks(pen, 24, LW - 24, top + 4, top + SB - 20, t, 3); }
+    else if (d === 'zhongqiu') { nightWash(pen, 0, top, LW, bot - top, 0.12, '34,50,130'); glow(pen, LW * 0.7, top + 34, 200, 0.2, '210,230,255'); bigMoon(pen, LW * 0.7, top + 34, 18); glow(pen, 58, hb - 16, 36, 0.36); lanternString(pen, 8, LW - 8, top + SB - 30, t, 7, true); }
     else if (d === 'qingming') { pen.rect(0, top, LW, bot - top, 0, 'rgba(176,230,186,0.14)'); kite(pen, LW * 0.3, top + 34 + Math.sin(t) * 4, t, '#ef6a5a', LW * 0.3 - 20, top + SB); kite(pen, LW * 0.68, top + 28 + Math.sin(t + 1) * 4, t, '#4f9ad0', LW * 0.68 + 24, top + SB); }
     else if (d === 'duanwu') { mugwort(pen, 78, hb); mugwort(pen, LW - 44, hb); mugwort(pen, gx - 4, gy + 20); }
   }
@@ -135,14 +140,15 @@ export function drawFarm(app: App, ui: Ui, r: Rect): void {
     const k = 0.5 + 0.5 * Math.sin(app.t * 5);
     pen.rect(x - 1.5, y - 1.5, CELL + 3, CELL + 3, 8, undefined, '#fff', 4.6); pen.rect(x - 1.5, y - 1.5, CELL + 3, CELL + 3, 8, undefined, GOLD.mid, 2.4 + k * 0.8);
   }
+  if (wide) { c.restore(); ui.ox -= X0; ui.oy -= Y0; ui.sc = 1; }
   // 飞入仓库的收成
   app.flies = app.flies.filter((f) => drawFly(pen, f, app.t));
   // 面板：手机在田下方；宽屏在田右侧，整栏贴着田块顶部
-  const px0 = gx + gw + 26 + 12 + 24;
+  const px0 = X0 + blockW + 36;
   if (wide) {
-    const PW = Math.min(480, r.x + r.w - px0 - 16), lw0 = LW;
+    const PW = panelW, lw0 = LW;
     c.save(); c.translate(px0, 0); ui.ox += px0; setLW(PW);
-    drawFarmPanel(app, ui, pen, gy - 8, r.y + r.h - (gy - 8) - 10, ripeN, dryN, emptyN);
+    drawFarmPanel(app, ui, pen, Y0 + 2, r.y + r.h - (Y0 + 2) - 10, ripeN, dryN, emptyN);
     setLW(lw0); ui.ox -= px0; c.restore();
   } else drawFarmPanel(app, ui, pen, gy + gh + 14, r.y + r.h - (gy + gh + 14) + 2, ripeN, dryN, emptyN);
 }
@@ -223,12 +229,12 @@ function spawnFlies(app: App, all: boolean, only = -1): void {
   const barn = app.barn;
   if (!barn) return;
   const gw = FARM_COLS * CELL + (FARM_COLS - 1) * GAP;
-  const SB = app.farmSB, gx = app.farmGX, gy = app.farmTop + SB + 10;
+  const { x0, y0, z, gx, gy } = app.farmGeom;
   let k = 0;
   st.plots.forEach((pl, i) => {
     if (!pl.crop || !isRipe(pl) || (!all && i !== only)) return;
     const cd = CROP_BY_ID[pl.crop];
-    const x = gx + (i % FARM_COLS) * (CELL + GAP) + CELL / 2, y = gy + Math.floor(i / FARM_COLS) * (CELL + GAP) + CELL / 2;
+    const x = x0 + (gx + (i % FARM_COLS) * (CELL + GAP) + CELL / 2) * z, y = y0 + (gy + Math.floor(i / FARM_COLS) * (CELL + GAP) + CELL / 2) * z;
     app.flies.push({ x, y, tx: barn.x, ty: barn.y, t0: app.t + k * 0.05, color: cd.ripe, label: `+${expectedYield(st, pl, pl.crop)}`, dur: 0.75 + (i % 4) * 0.04 });
     k++;
   });

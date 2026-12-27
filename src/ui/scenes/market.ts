@@ -1,6 +1,7 @@
-import { shortDayText } from '../../core/calendar';
+import { SEASON_NAMES, dateOf, shortDayText } from '../../core/calendar';
+import { INK, Pen } from '../gfx/pen';
 import { BUY_PRICE, GOOD_BY_ID, GOODS, goodName, sellable } from '../../core/data/goods';
-import { basePrice, buyItem, canFillOrder, fillOrder, sellItem, sellPrice, sellToShip, shipPrice } from '../../core/economy';
+import { basePrice, basePriceAt, buyItem, canFillOrder, fillOrder, sellItem, sellPrice, sellToShip, shipPrice } from '../../core/economy';
 import { goodsCount, storageCap } from '../../core/state';
 import type { App } from '../app';
 import { LW } from '../app';
@@ -13,7 +14,7 @@ function icon(app: App, ui: Ui, id: string, x: number, y: number, s = 34): void 
   goodIcon(ui.ctx, id, x, y, s, () => blit(ui.ctx, sprite(`crop:${id}:3:0`, CROP_BOX.w, CROP_BOX.h, CROP_BOX.ox, CROP_BOX.oy, app.scale * app.dpr * 0.5, (pp) => drawCropStatic(pp, id, 3)), x + s / 2, y + s - 2, s / 64 * 1.15));
 }
 
-const TABS = ['出售', '订单', '行商', '买入'];
+const TABS = ['出售', '订单', '行商', '买入', '行情'];
 
 export function drawMarket(app: App, ui: Ui, r: Rect): void {
   const st = app.session!.state;
@@ -82,6 +83,8 @@ export function drawMarket(app: App, ui: Ui, r: Rect): void {
         if (ui.button('ship:' + k, '全卖', LW - 28 - 74, y + 20, 74, 38, { fill: can ? C.gold : '#c9bfa4', disabled: !can })) { const g = sellToShip(st, k, n); app.toast(`卖得 ${g} 文`); app.sfx('coin'); app.touch(); }
       });
     }
+  } else if (tab === 4) {
+    drawTrends(app, ui, y0, h);
   } else {
     ui.text('集市的价高于行商，急用才买。', 18, y0 + 10, { size: 12, color: C.ink2 });
     const ids = Object.keys(BUY_PRICE);
@@ -95,4 +98,46 @@ export function drawMarket(app: App, ui: Ui, r: Rect): void {
     });
     void GOODS;
   }
+}
+
+/** 行情：近 12 日走势（季节 × 日波动，不含事件）与各季好卖的货。数据全来自 goods.ts 与种子。 */
+function drawTrends(app: App, ui: Ui, y0: number, h: number): void {
+  const st = app.session!.state, p = new Pen(ui.ctx);
+  const season = dateOf(st.day).season;
+  const sell = GOODS.filter((g) => sellable(g.id) && (g.kind === 'crop' || g.kind === 'made'));
+  const rowH = 52, seasonRows = 4;
+  const contentH = 30 + sell.length * rowH + 34 + seasonRows * 40 + 20;
+  ui.scrollArea('market4', 8, y0, LW - 16, h, contentH, () => {
+    let y = y0 + 10;
+    ui.text('近 12 日价格走势（不含事件加成）', 18, y, { size: 12, color: C.ink2 }); y += 22;
+    for (const g of sell) {
+      const pts: number[] = [];
+      for (let d = 11; d >= 0; d--) pts.push(basePriceAt(st, g.id, Math.max(0, st.day - d)));
+      const lo = Math.min(...pts), hi = Math.max(...pts), now = pts[pts.length - 1], avg = pts.reduce((a, b) => a + b, 0) / pts.length;
+      icon(app, ui, g.id, 16, y + 6, 32);
+      ui.text(goodName(g.id), 58, y + 6, { size: 15, bold: true });
+      ui.text(`${Math.round(now)} 文`, 58, y + 28, { size: 12, color: now >= avg * 1.03 ? C.greenD : now <= avg * 0.97 ? C.red : C.ink2, bold: true });
+      // 折线：左低右新；最后一点画成圆点
+      const x0 = Math.max(150, LW - 16 - 150), w = 112, yy = y + 8, hh = 30, span = Math.max(1, hi - lo);
+      p.rect(x0 - 4, yy - 4, w + 8, hh + 8, 6, 'rgba(255,255,255,0.45)', 'rgba(70,48,42,0.25)', 1);
+      let d = '';
+      pts.forEach((v, k) => { const px = x0 + (k / 11) * w, py = yy + hh - ((v - lo) / span) * hh; d += (k ? ' L' : 'M') + px.toFixed(1) + ' ' + py.toFixed(1); });
+      p.path(d, undefined, INK, 3.4); p.path(d, undefined, now >= avg ? '#4f9f45' : '#d4432e', 1.8);
+      p.circle(x0 + w, yy + hh - ((now - lo) / span) * hh, 3, '#fff6dc', INK, 1.4);
+      const dev = Math.round((now / avg - 1) * 100);
+      ui.text(dev === 0 ? '平' : (dev > 0 ? '+' : '') + dev + '%', LW - 24, y + 14, { size: 12, bold: true, color: dev > 2 ? C.greenD : dev < -2 ? C.red : C.ink3, align: 'right' });
+      ui.rect(14, y + rowH - 4, LW - 44, 1, 'rgba(120,100,70,0.15)');
+      y += rowH;
+    }
+    y += 6;
+    ui.text('各季好卖的货（价格系数）', 18, y, { size: 12, color: C.ink2 }); y += 22;
+    for (let s = 0; s < 4; s++) {
+      const best = GOODS.filter((g) => sellable(g.id) && g.seasonal && g.seasonal[s] >= 1.1).sort((a, b) => b.seasonal![s] - a.seasonal![s]).slice(0, 4);
+      const on = s === season;
+      ui.rrect(14, y, LW - 28, 34, 10, on ? '#fff0c4' : '#fffaf0', C.line);
+      ui.text(SEASON_NAMES[s] + (on ? '·今' : ''), 24, y + 9, { size: 14, bold: true, color: on ? C.orange : C.ink });
+      ui.text(best.length ? best.map((g) => `${g.name}×${g.seasonal![s].toFixed(2).replace(/0$/, '')}`).join('  ') : '价格都平', 78, y + 10, { size: 12, color: C.ink2, max: LW - 110 });
+      y += 40;
+    }
+  });
 }

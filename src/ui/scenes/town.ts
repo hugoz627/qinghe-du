@@ -28,7 +28,7 @@ export function townEnv(app: App): Env {
   const st = app.session!.state;
   const season = dateOf(st.day).season;
   if (app.spring) return { season: 3, festive: true, snow: true };
-  return { season, festive: false, snow: season === 3 };
+  return { season, festive: false, snow: season === 3, moon: app.decor === 'zhongqiu' };
 }
 
 export function drawTown(app: App, ui: Ui, r: Rect): void {
@@ -58,7 +58,7 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   const p = new Pen(c);
   setFigurePx(px);
   // 底图（缓存）
-  const bg = sprite(`townbg:${env.season}:${env.festive}:${Math.round(W)}:${Math.round(PXt)}:${Math.round(gridW)}`, W, MAP_H, 0, 0, px, (pp) => drawTownBg(pp, W, MAP_H, env, PXt, gridW));
+  const bg = sprite(`townbg:${env.season}:${env.festive}:${env.moon ? 'm' : ''}:${Math.round(W)}:${Math.round(PXt)}:${Math.round(gridW)}`, W, MAP_H, 0, 0, px, (pp) => drawTownBg(pp, W, MAP_H, env, PXt, gridW));
   blit(c, bg, 0, 0);
   drawTownLive(p, W, env, app.t, gx0, PXt);
   const rows = openTownRows(st);
@@ -175,7 +175,7 @@ function filler(app: App, p: Pen, x: number, y: number, env: Env, i: number, px:
   const ORDER = [5, 0, 2, 6, 1, 4, 3, 0, 5, 2, 6, 4, 1, 5, 0, 3, 6, 2, 5, 1, 4, 0, 6, 2, 5, 3, 1, 6, 0, 4];
   const kind = ORDER[i % ORDER.length] % FILLER_KINDS;
   const k = SS / SPRITE_SCALE * (kind === 3 ? 0.7 : kind === 1 ? 0.8 : 0.9);
-  const spr = sprite(`fill:${kind}:${env.season}:${env.festive}:${i % 4}`, FILLER_BOX.w, FILLER_BOX.h, FILLER_BOX.ox, FILLER_BOX.oy, px * k, (pp) => drawFiller(pp, kind, env, i % 4));
+  const spr = sprite(`fill:${kind}:${env.season}:${env.festive}:${env.moon ? 'm' : ''}:${i % 4}`, FILLER_BOX.w, FILLER_BOX.h, FILLER_BOX.ox, FILLER_BOX.oy, px * k, (pp) => drawFiller(pp, kind, env, i % 4));
   const sway = kind === 5 || kind === 6 || kind === 1 ? Math.sin(app.t * 1.1 + i) * 0.016 : 0;
   const c = p.c; if (sway) { c.save(); c.translate(x, y); c.rotate(sway); c.translate(-x, -y); }
   blit(c, spr, x, y - 4, k);
@@ -196,8 +196,9 @@ function festivalLayer(app: App, p: Pen, o: { W: number; H: number; kk: number; 
   const { W, H, kk, blds, road } = o;
   const rx = (y: number) => road[Math.max(0, road.findIndex((q) => q[1] >= y))][0];
   if (d === 'spring') {
-    nightWash(p, 0, 0, W, H, 0.34);
-    for (const b of blds) { glow(p, b.cx, b.base - 14 * kk, 36 * kk, 0.38); glow(p, b.cx - 12 * kk, b.base - 22 * kk, 16 * kk, 0.3); }
+    nightWash(p, 0, 0, W, H, 0.22, '30,44,120');
+    // 暖光：窗里透出的灯、门前雪地上的一摊光；红与金在冷色里更跳
+    for (const b of blds) { p.oval(b.cx, b.base + 7, 34 * kk, 8 * kk, 'rgba(255,184,84,0.2)'); glow(p, b.cx, b.base - 16 * kk, 46 * kk, 0.5); glow(p, b.cx - 12 * kk, b.base - 24 * kk, 18 * kk, 0.5, '255,150,70'); glow(p, b.cx + 14 * kk, b.base - 24 * kk, 18 * kk, 0.5, '255,150,70'); }
     for (const f of [1.0, 2.05, 3.2, 4.4]) { const y = TOP + PY * f, x = rx(y); lanternString(p, x - 62, x + 62, y - 6, t, 6); }
     fireworks(p, 24, W - 24, 8, 240, t, 3);
   } else if (d === 'qingming') {
@@ -209,9 +210,10 @@ function festivalLayer(app: App, p: Pen, o: { W: number; H: number; kk: number; 
     for (const b of blds) mugwort(p, b.cx + 20 * kk, b.base - 1);
     for (const [x, y] of [[o.wellX - 40, o.wellY - 6], [o.wellX + 40, o.wellY - 6]]) mugwort(p, x, y);
   } else if (d === 'zhongqiu') {
-    nightWash(p, 0, 0, W, H, 0.2, '38,28,90');
+    nightWash(p, 0, 0, W, H, 0.12, '34,50,130');
+    glow(p, W * 0.72, 40, 240, 0.2, '210,230,255');   // 月光洒下来：清亮偏冷
     bigMoon(p, W * 0.72, 40, 20);
-    for (const b of blds) glow(p, b.cx, b.base - 14 * kk, 30 * kk, 0.26);
+    for (const b of blds) { p.oval(b.cx, b.base + 7, 32 * kk, 8 * kk, 'rgba(255,225,150,0.26)'); glow(p, b.cx, b.base - 14 * kk, 34 * kk, 0.36); }
     for (const f of [1.2, 2.6, 3.9]) { const y = TOP + PY * f, x = rx(y); lanternString(p, x - 62, x + 62, y - 6, t, 5, true); }
     mooncakes(p, o.wellX + 30, o.wellY + 14);
   }
@@ -288,12 +290,12 @@ export function openTile(app: App, i: number): void {
           const dh = ui.paraHeight(def.desc, w - 166, 12, 17);
           const cardH = Math.max(86, 56 + dh);
           ui.rrect(x, y + h, w, cardH, 10, 'rgba(255,250,240,0.9)', C.line);
-          const spr = sprite(`b:${def.id}:1:${dateOf(st.day).season}:false`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, app.scale * app.dpr * 0.62, (pp) => drawBuildingStatic(pp, def.id, { L: 1, season: dateOf(st.day).season, festive: false }));
+          const spr = sprite(`b:${def.id}:1:${dateOf(st.day).season}:false`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, app.scale * app.dpr * 0.72, (pp) => drawBuildingStatic(pp, def.id, { L: 1, season: dateOf(st.day).season, festive: false }));
           // 建筑图：放在左侧方框里，按卡片高度放大并垂直居中（建筑约 122 高，底边在原点）
-          const bs = Math.min(0.62, (cardH - 14) / 124, 66 / 124);
+          const bs = Math.min(0.72, (cardH - 12) / 80, 64 / 108);
           ui.rrect(x + 6, y + h + 6, 68, cardH - 12, 10, 'rgba(120,170,100,0.18)', undefined);
           ui.ctx.save(); ui.ctx.beginPath(); ui.ctx.rect(x + 6, y + h + 6, 68, cardH - 12); ui.ctx.clip();
-          blit(ui.ctx, spr, x + 40, y + h + cardH / 2 + 61 * bs, bs);
+          blit(ui.ctx, spr, x + 40, y + h + cardH / 2 + 30 * bs, bs);
           ui.ctx.restore();
           ui.text(def.name, x + 82, y + h + 8, { size: 15, bold: true });
           ui.text(ct.text, x + 82 + ui.measure(def.name, 15, true) + 8, y + h + 10, { size: 12, color: ct.ok ? C.greenD : C.red });

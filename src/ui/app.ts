@@ -65,7 +65,7 @@ export class App {
   fixedSeed: number | undefined = undefined;
   /** 田里的飞行特效（收获飞入仓库）。由农田界面绘制。 */
   flies: import('./gfx/farmscape').Fly[] = [];
-  barn: { x: number; y: number } | null = null; farmSB = 120; farmTop = 62; farmGX = 24;
+  barn: { x: number; y: number } | null = null; farmSB = 120; farmTop = 62; farmGeom = { x0: 0, y0: 0, z: 1, gx: 24, gy: 100 };
   musicVol = 0.6; sfxVol = 0.8;
 
   constructor(plat: Platform) {
@@ -236,7 +236,7 @@ export class App {
       const scene = (fn: (r: Rect) => void): void => {
         if (!(this.wide && this.tab !== 'town')) { fn(rect); return; }
         this.drawWideBackdrop(ctx, rect, d.season);
-        this.inColumn(ui, rect, fn, Math.min(rect.w - 60, 680));
+        this.inColumn(ui, rect, fn, this.tab === 'people' ? rect.w - 48 : Math.min(rect.w - 60, 820));
       };
       switch (this.tab) {
         case 'farm': drawFarm(this, ui, rect); break;

@@ -13,12 +13,16 @@ export function priceModFor(st: GameState, id: string): number {
 }
 /** 市价（尚未计入集市加成和当日已售降价） */
 export function basePrice(st: GameState, id: string): number {
+  return basePriceAt(st, id, st.day) * priceModFor(st, id);
+}
+/** 某一日的市价（季节 × 种子决定的日波动，不含事件加成）：行情页画走势用，也可用来预估。 */
+export function basePriceAt(st: GameState, id: string, day: number): number {
   const g = GOOD_BY_ID[id];
   if (!g) return 0;
-  const season = dateOf(st.day).season;
+  const season = dateOf(day).season;
   const s = g.seasonal ? g.seasonal[season] : 1;
-  const noise = 0.92 + hash01(st.seed ^ 0x1234, st.day * 131 + id.length * 7 + id.charCodeAt(0)) * 0.16;
-  return g.price * s * priceModFor(st, id) * noise;
+  const noise = 0.92 + hash01(st.seed ^ 0x1234, day * 131 + id.length * 7 + id.charCodeAt(0)) * 0.16;
+  return g.price * s * noise;
 }
 export function marketBonus(st: GameState): number {
   let b = 0;

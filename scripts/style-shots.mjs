@@ -97,6 +97,21 @@ if (want('ui')) {
   for (const t of ['people', 'market', 'quest', 'more']) { await w.page.evaluate((t) => { window.__qinghe.app.tab = t; }, t); await w.page.waitForTimeout(500); await shot(w.page, 'ui-' + t + '-1280'); }
   await w.ctx.close();
 }
+if (want('fix')) {
+  const { ctx, page } = await open({ width: 390, height: 844 }, 2);
+  await setup(page, { day: 30, tab: 'town' });
+  await page.evaluate(() => { const a = window.__qinghe.app; a.decorForce = 'spring'; a.tab = 'town'; }); await page.waitForTimeout(700); await shot(page, 'fix-spring-banner');
+  for (const [name, sz, safe] of [['375', [375, 667], false], ['safe', [390, 844], true]]) {
+    await page.setViewportSize({ width: sz[0], height: sz[1] });
+    await page.evaluate((safe) => { const a = window.__qinghe.app; const o = a.plat.screen.bind(a.plat); a.plat.screen = () => ({ ...o(), safeTop: safe ? 47 : 0, safeBottom: safe ? 34 : 0 }); a.resize(); }, safe);
+    for (const tab of ['town', 'farm']) { await page.evaluate((t) => { window.__qinghe.app.tab = t; }, tab); await page.waitForTimeout(500); await shot(page, `fix-${name}-${tab}`); }
+  }
+  await ctx.close();
+  const c2 = await open({ width: 390, height: 844 }, 2); await setup(c2.page, { day: 30, tab: 'town' });
+  await c2.page.evaluate(() => { const a = window.__qinghe.app; a.buildMode = true; }); await c2.page.waitForTimeout(300); await click(c2.page, 'tile:20'); await c2.page.waitForTimeout(500); await shot(c2.page, 'fix-build-popup');
+  for (const [tab, mt] of [['market', 4], ['more', 0]]) { await c2.page.evaluate(([t, m]) => { const a = window.__qinghe.app; a.popups = []; a.tab = t; a.sel.marketTab = m; }, [tab, mt]); await c2.page.waitForTimeout(500); await shot(c2.page, 'fix-' + tab); }
+  await c2.ctx.close();
+}
 if (want('seasons')) {
   const { ctx, page } = await open({ width: 390, height: 844 }, 2);
   await setup(page, { day: 30, tab: 'town' });

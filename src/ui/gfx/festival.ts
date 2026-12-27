@@ -19,16 +19,16 @@ export function fireworks(p: Pen, x0: number, x1: number, yTop: number, yBot: nu
     const P = 3.4, off = b * (P / n) + b * 0.37, cyc = Math.floor((t + off) / P), k = ((t + off) % P) / P;
     const rnd = (s: number) => { const v = Math.sin((cyc * 7 + b * 13 + s) * 91.7) * 43758.5; return v - Math.floor(v); };
     const cx = x0 + (x1 - x0) * (0.12 + rnd(1) * 0.76), cy = yTop + (yBot - yTop) * (0.1 + rnd(2) * 0.6), col = SPARK[Math.floor(rnd(3) * SPARK.length)], col2 = SPARK[Math.floor(rnd(4) * SPARK.length)];
-    if (k < 0.16) { const u = k / 0.16, yy = yBot + (cy - yBot) * (1 - (1 - u) * (1 - u)); p.seg(cx, yy + 14, cx, yy, 'rgba(255,230,160,0.8)', 1.8); p.circle(cx, yy, 2, '#fff6c8'); continue; }
-    const u = (k - 0.16) / 0.84, R = 34 + rnd(5) * 22, fade = Math.max(0, 1 - u * u);
+    if (k < 0.16) { const u = k / 0.16, yy = yBot + (cy - yBot) * (1 - (1 - u) * (1 - u)); p.seg(cx, yy + 22, cx, yy, 'rgba(255,230,160,0.85)', 2.6); p.circle(cx, yy, 3, '#fff6c8'); continue; }
+    const u = (k - 0.16) / 0.84, R = 56 + rnd(5) * 36, fade = Math.max(0, 1 - u * u);
     if (fade <= 0.02) continue;
-    glow(p, cx, cy, R * 0.9 * (0.4 + u), 0.22 * fade, '255,210,140');
-    const N = 22;
+    glow(p, cx, cy, R * 1.1 * (0.4 + u), 0.36 * fade, '255,210,140');
+    const N = 32;
     for (let i = 0; i < N; i++) {
       const a = (i / N) * tau + rnd(6) * 0.5, sp = 0.7 + ((i * 7) % 5) * 0.08, rr = R * sp * (1 - (1 - Math.min(1, u * 1.6)) * (1 - Math.min(1, u * 1.6)));
       const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr + u * u * 26;
-      p.circle(px, py, 1.7 * fade + 0.4, `rgba(${i % 2 ? hex(col) : hex(col2)},${fade})`);
-      p.seg(px, py, px - Math.cos(a) * 5 * fade, py - Math.sin(a) * 5 * fade + 1, `rgba(${i % 2 ? hex(col) : hex(col2)},${fade * 0.5})`, 1.2);
+      p.circle(px, py, 2.6 * fade + 0.5, `rgba(${i % 2 ? hex(col) : hex(col2)},${fade})`);
+      p.seg(px, py, px - Math.cos(a) * 9 * fade, py - Math.sin(a) * 9 * fade + 1.5, `rgba(${i % 2 ? hex(col) : hex(col2)},${fade * 0.6})`, 1.8);
     }
   }
 }
@@ -41,9 +41,9 @@ export function lanternString(p: Pen, xa: number, xb: number, y: number, t: numb
   p.path(`M${xa} ${y} Q${(xa + xb) / 2} ${y + sag * 2} ${xb} ${y}`, undefined, INK, 2.2);
   for (let i = 1; i < n; i++) {
     const [x, yy] = pts[i], sw = Math.sin(t * 1.8 + i) * 1.6;
-    glow(p, x + sw, yy + 9, 15, 0.28 + 0.06 * Math.sin(t * 3 + i));
+    glow(p, x + sw, yy + 10, 20, 0.5 + 0.08 * Math.sin(t * 3 + i));
     if (round) { p.circle(x + sw, yy + 8, 5.4, p.radial(x + sw - 1, yy + 7, 8, '#fff2a8', '#f6c14e', '#c98a22'), INK, 1.6); p.seg(x + sw, yy + 2.6, x + sw, yy, INK, 1.2); }
-    else lantern(p, x + sw, yy + 3, 0.62);
+    else lantern(p, x + sw, yy + 3, 0.78);
   }
 }
 export function kite(p: Pen, x: number, y: number, t: number, col: string, ax: number, ay: number): void {

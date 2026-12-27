@@ -1,13 +1,13 @@
 // 空地上的景：菜畦、竹林、水塘、晒谷场、草垛、树丛。原点在落脚点中心，向上为负 y。
 import { INK, Pen, mix, rng, tone } from './pen';
-import { SEASON, STONE, WOOD } from './palette';
+import { SEASON, STONE, WOOD, pal } from './palette';
 import { bamboo, flowers, grassTuft, reeds, rock, tree, type Env } from './landscape';
 
 export const FILLER_BOX = { w: 120, h: 84, ox: 60, oy: 66 };
 export const FILLER_KINDS = 7;
 
 export function drawFiller(p: Pen, kind: number, e: Env, seed: number): void {
-  const se = SEASON[e.season], r = rng(seed * 7 + 3), win = e.season === 3;
+  const se = pal(e), r = rng(seed * 7 + 3), win = e.season === 3;
   switch (kind % FILLER_KINDS) {
     case 0: { // 菜畦：木框里四行菜
       p.poly([-34, 2, 30, 2, 40, -16, -24, -16], p.vgrad(-16, 18, '#9a6a3c', '#6e4526'), INK, 2.4);

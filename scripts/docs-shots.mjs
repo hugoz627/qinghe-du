@@ -70,7 +70,7 @@ async function furnish(page, o = {}) {
   await page.evaluate(() => { const a = window.__qinghe.app; a.buildMode = true; }); await page.waitForTimeout(400); await click(page, 'tile:20'); await page.waitForTimeout(500); await shot(page, '04-build');
   await page.evaluate(() => { window.__qinghe.app.popups = []; window.__qinghe.app.buildMode = false; });
   await furnish(page, { tab: 'people' }); await shot(page, '05-people');
-  await furnish(page, { tab: 'market' }); await shot(page, '11-market');
+  await furnish(page, { tab: 'market' }); await page.evaluate(() => { window.__qinghe.app.sel.marketTab = 4; }); await page.waitForTimeout(400); await shot(page, '11-market'); await page.evaluate(() => { window.__qinghe.app.sel.marketTab = 0; });
   await furnish(page, { tab: 'quest' }); await shot(page, '06-quest');
   await furnish(page, { tab: 'more' }); await shot(page, '12-more');
   await furnish(page, { tab: 'people' }); await click(page, 'res:tianbo'); await page.waitForTimeout(400); await shot(page, '13-resident-popup');
@@ -90,6 +90,14 @@ async function furnish(page, o = {}) {
   await page.evaluate(() => { window.__qinghe.app.tab = 'farm'; }); await page.waitForTimeout(700); await shot(page, '16-farm-spring');
   await page.evaluate(() => { window.__qinghe.app.tab = 'quest'; window.__qinghe.app.sel.questTab = 1; window.__qinghe.app.decorForce = undefined; }); await page.waitForTimeout(500); await shot(page, '07-spring-festival');
   await click(page, 'stage:spring:chunlian', true); await page.waitForTimeout(500); await shot(page, '08-couplet-quiz');
+  await page.evaluate(() => { window.__qinghe.app.popups = []; window.__qinghe.app.story = null; });
+  // 春节横幅出现后的小屏与安全区：面板不能被盖住
+  for (const [name, w, h, safe] of [['375x667', 375, 667, false], ['safe-area', 390, 844, true]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.evaluate((safe) => { const a = window.__qinghe.app; const o = a.plat.screen.bind(a.plat); a.plat.screen = () => ({ ...o(), safeTop: safe ? 47 : 0, safeBottom: safe ? 34 : 0 }); a.resize(); }, safe);
+    await page.waitForTimeout(700); await page.evaluate(() => { const a = window.__qinghe.app; a.tab = 'town'; a.decorForce = 'spring'; }); await page.waitForTimeout(500); await shot(page, `25-town-spring-${name}`);
+  }
+
   await ctx.close();
 }
 // 电脑宽屏

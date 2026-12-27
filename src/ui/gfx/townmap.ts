@@ -1,7 +1,7 @@
 // 渡口小镇地图：一张连贯的画，而不是格子。规则上仍是 5×6 个地块，建造状态才显示可建位置。
 import { TOWN_COLS, TOWN_ROWS } from '../../core/data/buildings';
 import { INK, Pen, rng, tone } from './pen';
-import { SEASON } from './palette';
+import { SEASON, pal } from './palette';
 import { bamboo, bridge, roadSet, type RoadDef, cloud, fenceRun, flowers, grassTuft, hills, lampPost, mist, ripple, river, rock, sky, tree, well, type Env, reeds } from './landscape';
 
 export const PX = 76;         // 地块宽
@@ -47,7 +47,7 @@ export function gridX0(w: number, px = PX): number { return (w - TOWN_COLS * px)
 
 /** 静态底图：天、山、江、港湾、地面、路、固定小品。 */
 export function drawTownBg(p: Pen, W: number, H: number, e: Env, PX = 76, gridW = W): void {
-  const se = SEASON[e.season];
+  const se = pal(e);
   const gx0 = gridX0(gridW, PX);
   sky(p, 0, 0, W, 90, e, 0);
   hills(p, 0, 22, W, 54, e, 7);

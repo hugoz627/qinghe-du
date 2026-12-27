@@ -27,6 +27,8 @@ export class Ui {
   wheel = 0;
   enabled = true;
   ox = 0; oy = 0;
+  /** 局部坐标到屏幕的缩放（宽屏时田块整体放大）；只影响点击判定与按钮登记 */
+  sc = 1;
   clips: Rect[] = [];
   buttons: BtnRecord[] = [];
   time = 0;
@@ -37,7 +39,7 @@ export class Ui {
 
   begin(ctx: CanvasRenderingContext2D, W: number, H: number, time: number): void {
     this.ctx = ctx; this.W = W; this.H = H; this.time = time;
-    this.buttons.length = 0; this.ox = 0; this.oy = 0; this.clips.length = 0; this.enabled = true;
+    this.buttons.length = 0; this.ox = 0; this.oy = 0; this.sc = 1; this.clips.length = 0; this.enabled = true;
     this.hoverScroll = null;
   }
   end(): void { this.taps.length = 0; this.wheel = 0; }
@@ -69,14 +71,14 @@ export class Ui {
     if (!this.enabled) return false;
     for (let i = 0; i < this.taps.length; i++) {
       const t = this.taps[i];
-      const lx = t.x - this.ox, ly = t.y - this.oy;
+      const lx = (t.x - this.ox) / this.sc, ly = (t.y - this.oy) / this.sc;
       if (lx >= x && lx <= x + w && ly >= y && ly <= y + h && this.inClips(t.x, t.y)) { this.taps.splice(i, 1); return true; }
     }
     return false;
   }
   pressed(x: number, y: number, w: number, h: number): boolean {
     if (!this.enabled || !this.pointer.down || this.drag.moved) return false;
-    const lx = this.pointer.x - this.ox, ly = this.pointer.y - this.oy;
+    const lx = (this.pointer.x - this.ox) / this.sc, ly = (this.pointer.y - this.oy) / this.sc;
     return lx >= x && lx <= x + w && ly >= y && ly <= y + h && this.inClips(this.pointer.x, this.pointer.y);
   }
 
@@ -170,12 +172,12 @@ export class Ui {
     } else {
       this.text(label, x + w / 2, mid, { size, color: tcol, align: 'center', base: 'middle', bold: st.bold ?? true, max: w - 8 });
     }
-    if (this.inClips(x + this.ox + w / 2, y + this.oy + h / 2)) this.buttons.push({ id, label, x: x + this.ox, y: y + this.oy, w, h });
+    if (this.inClips(x * this.sc + this.ox + w * this.sc / 2, y * this.sc + this.oy + h * this.sc / 2)) this.buttons.push({ id, label, x: x * this.sc + this.ox, y: y * this.sc + this.oy, w: w * this.sc, h: h * this.sc });
     return !dis && !st.inert && this.tapIn(x, y, w, h);
   }
   /** 只登记一块可点区域（自绘内容） */
   hit(id: string, label: string, x: number, y: number, w: number, h: number): boolean {
-    if (this.inClips(x + this.ox + w / 2, y + this.oy + h / 2)) this.buttons.push({ id, label, x: x + this.ox, y: y + this.oy, w, h });
+    if (this.inClips(x * this.sc + this.ox + w * this.sc / 2, y * this.sc + this.oy + h * this.sc / 2)) this.buttons.push({ id, label, x: x * this.sc + this.ox, y: y * this.sc + this.oy, w: w * this.sc, h: h * this.sc });
     return this.tapIn(x, y, w, h);
   }
   bar(x: number, y: number, w: number, h: number, v: number, fill: string, back = '#d8cdb0'): void {

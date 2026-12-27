@@ -1,11 +1,11 @@
 // 农田场景：远山、农舍、仓、水渠、田埂；以及会飞向仓库的收成。
 import { INK, Pen, mix, rng, tone } from './pen';
-import { SEASON } from './palette';
+import { SEASON, pal } from './palette';
 import { cloud, fenceRun, hills, mist, sky, tree, type Env } from './landscape';
 
 /** 田地上方的风景带（静态，缓存）。H 是带高，地平线在 H-14。 */
 export function drawFarmBg(p: Pen, W: number, H: number, e: Env): void {
-  const se = SEASON[e.season], r = rng(31 + e.season);
+  const se = pal(e), r = rng(31 + e.season);
   sky(p, 0, 0, W, H, e, 0);
   hills(p, 0, 12, W, H * 0.6, e, 3);
   // 远处林带
@@ -19,7 +19,7 @@ export function drawFarmBg(p: Pen, W: number, H: number, e: Env): void {
 }
 /** 宽屏时非地图页的背景：上半是山水远景，下半是田野与篱笆，整屏铺满。 */
 export function drawWideBg(p: Pen, W: number, H: number, e: Env): void {
-  const se = SEASON[e.season], r = rng(5 + e.season), hz = Math.min(H * 0.34, 240);
+  const se = pal(e), r = rng(5 + e.season), hz = Math.min(H * 0.34, 240);
   drawFarmBg(p, W, hz, e);
   p.rect(0, hz - 20, W, H - hz + 20, 0, p.vgrad(hz - 20, H - hz + 20, se.grass[0], se.grass[1], se.grass[2]));
   p.seg(0, hz - 20, W, hz - 20, INK, 3);
@@ -36,9 +36,9 @@ export function drawFarmLive(p: Pen, W: number, H: number, e: Env, t: number): v
 
 /** 田边水渠：竖向，水带流动的高光。 */
 export function drawCanal(p: Pen, x: number, y: number, w: number, h: number, e: Env, t: number): void {
-  const se = SEASON[e.season];
+  const se = pal(e);
   p.rect(x - 3, y - 3, w + 6, h + 6, 7, p.vgrad(y, h, '#d6d0c0', '#a8a290'), INK, 2.4);
-  p.rect(x, y, w, h, 5, p.hgrad(x, w, e.festive ? '#3a4a8a' : se.water[0], e.festive ? '#1f2a5a' : se.water[1]), INK, 2);
+  p.rect(x, y, w, h, 5, p.hgrad(x, w, se.water[0], se.water[1]), INK, 2);
   const c = p.c; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
   for (let i = 0; i < Math.ceil(h / 26); i++) { const yy = y + ((i * 26 + t * 22) % (h + 26)) - 10; p.path(`M${x + 3} ${yy} q${w / 3} -3 ${w / 2 - 2} 0 t${w / 3} 0`, undefined, 'rgba(255,255,255,0.75)', 1.6); }
   c.restore();

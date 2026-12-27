@@ -16,7 +16,7 @@ export function drawPeople(app: App, ui: Ui, r: Rect): void {
   const st = app.session!.state;
   const list = RESIDENTS.filter((x) => st.residents[x.id].present);
   const later = RESIDENTS.filter((x) => !st.residents[x.id].present);
-  const rowH = 92, cols = LW > 560 ? 2 : 1, cw = (LW - 20 - (cols - 1) * 10) / cols;
+  const big = LW > 560, rowH = big ? 158 : 92, cols = LW > 900 ? 3 : LW > 560 ? 2 : 1, cw = (LW - 20 - (cols - 1) * 10) / cols;
   const rowsN = Math.ceil(list.length / cols);
   const contentH = rowsN * (rowH + 8) + 40 + later.length * 30;
   ui.scrollArea('people', 0, r.y, LW, r.h, contentH, () => {
@@ -24,13 +24,19 @@ export function drawPeople(app: App, ui: Ui, r: Rect): void {
       const rs = st.residents[def.id];
       const x = 10 + (k % cols) * (cw + 10), y = r.y + 8 + Math.floor(k / cols) * (rowH + 8);
       ui.rrect(x, y, cw, rowH, 12, 'rgba(244,236,216,0.94)', C.line);
-      drawPortraitCard(new Pen(ui.ctx), def.id, x + 8, y + 14, 62);
-      ui.text(def.name, x + 82, y + 10, { size: 17, bold: true });
-      ui.text(`${def.title} · ${def.age}岁 · 擅${SK[def.skill]}`, x + 82 + ui.measure(def.name, 17, true) + 8, y + 14, { size: 12, color: C.ink2, max: cw - 100 - ui.measure(def.name, 17, true) });
-      ui.text(`${rs.level} 级`, x + 82, y + 38, { size: 13, bold: true, color: C.greenD });
-      ui.bar(x + 126, y + 42, 80, 6, rs.trust / 100, C.red);
-      ui.text(`信赖 ${Math.round(rs.trust)}`, x + 212, y + 38, { size: 12, color: C.ink2 });
-      ui.text(postName(rs.post), x + 82, y + 62, { size: 13, color: rs.post ? C.greenD : C.ink3, bold: true });
+      const ps = big ? 108 : 62, tx = x + ps + 22;
+      drawPortraitCard(new Pen(ui.ctx), def.id, x + 10, y + (big ? 16 : 14), ps);
+      ui.text(def.name, tx, y + 10, { size: big ? 19 : 17, bold: true });
+      const nw = ui.measure(def.name, big ? 19 : 17, true);
+      ui.text(`${def.title} · ${def.age}岁 · 擅${SK[def.skill]}`, tx + nw + 8, y + (big ? 15 : 14), { size: 12, color: C.ink2, max: cw - (tx - x) - nw - 20 });
+      ui.text(`${rs.level} 级`, tx, y + 38, { size: 13, bold: true, color: C.greenD });
+      ui.bar(tx + 44, y + 42, 80, 6, rs.trust / 100, C.red);
+      ui.text(`信赖 ${Math.round(rs.trust)}`, tx + 130, y + 38, { size: 12, color: C.ink2 });
+      ui.text(postName(rs.post), tx, y + 62, { size: 13, color: rs.post ? C.greenD : C.ink3, bold: true });
+      if (big) { // 宽屏有地方：露几行人物小传（来自人物资料）
+        const lines = ui.wrap(def.bio, cw - (tx - x) - 14, 12).slice(0, 4);
+        lines.forEach((ln, i) => ui.text(i === 3 && ln.length > 2 ? ln.slice(0, -1) + '…' : ln, tx, y + 86 + i * 17, { size: 12, color: C.ink2 }));
+      }
       const avail = storyAvailable(st, def.id);
       if (avail === 'ready') { ui.rrect(x + cw - 74, y + 10, 62, 22, 11, C.red); ui.text('有话说', x + cw - 43, y + 21, { size: 12, color: '#fff', bold: true, align: 'center', base: 'middle' }); }
       if (ui.hit('res:' + def.id, def.name, x, y, cw, rowH)) { app.sfx('tap'); openResident(app, def.id); }

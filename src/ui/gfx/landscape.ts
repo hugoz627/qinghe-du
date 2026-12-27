@@ -1,21 +1,20 @@
 // 远景、树木、水面、路面、小品：统一描边与明暗，四季与春节夜景各一套。
 import { INK, Pen, mix, rgba, rng, tau, tone } from './pen';
-import { FESTIVE, SEASON, STONE, WOOD } from './palette';
+import { FESTIVE, SEASON, STONE, WOOD, pal } from './palette';
 
 export type Ctx = CanvasRenderingContext2D;
 /** 春节夜景：festive 且 night=true 时天色换成夜空 */
-export interface Env { season: number; festive: boolean; snow: boolean }
+export interface Env { season: number; festive: boolean; snow: boolean; moon?: boolean }
 
 export function skyColors(e: Env): [string, string] {
-  if (e.festive) return [FESTIVE.sky[0], FESTIVE.sky[1]];
-  return [SEASON[e.season].sky[0], SEASON[e.season].sky[1]];
+  const c = pal(e).sky; return [c[0], c[1]];
 }
 export function sky(p: Pen, x: number, y: number, w: number, h: number, e: Env, t: number): void {
   const [a, b] = skyColors(e);
   p.rect(x, y, w, h, 0, p.vgrad(y, h, a, b));
-  if (e.festive) {
+  if (e.festive || e.moon) {
     for (let i = 0; i < 40; i++) { const sx = x + ((i * 97) % w), sy = y + ((i * 53) % (h * 0.8)); p.circle(sx, sy, 0.8 + (i % 3) * 0.5, `rgba(255,244,200,${0.4 + 0.4 * Math.sin(t * 2 + i)})`); }
-    p.circle(x + w * 0.8, y + h * 0.25, 20, p.radial(x + w * 0.8, y + h * 0.25, 26, '#fff8d8', '#f6e08a', 'rgba(246,224,138,0)'));
+    if (!e.moon) p.circle(x + w * 0.8, y + h * 0.25, 20, p.radial(x + w * 0.8, y + h * 0.25, 26, '#fff8d8', '#f6e08a', 'rgba(246,224,138,0)'));
   } else {
     const sx = x + w * 0.78, sy = y + h * 0.32;
     p.circle(sx, sy, h * 0.5, p.radial(sx, sy, h * 0.5, 'rgba(255,248,210,0.55)', 'rgba(255,248,210,0)'));
@@ -23,12 +22,12 @@ export function sky(p: Pen, x: number, y: number, w: number, h: number, e: Env, 
   }
 }
 export function cloud(p: Pen, x: number, y: number, s: number, e: Env): void {
-  const c = e.festive ? 'rgba(120,100,150,0.55)' : 'rgba(255,255,255,0.92)', c2 = e.festive ? 'rgba(90,70,120,0.5)' : 'rgba(215,232,238,0.9)';
+  const c = e.festive || e.moon ? 'rgba(120,100,150,0.55)' : 'rgba(255,255,255,0.92)', c2 = e.festive || e.moon ? 'rgba(90,70,120,0.5)' : 'rgba(215,232,238,0.9)';
   p.at(x, y, s, () => { p.oval(0, 0, 26, 10, p.vgrad(-10, 20, c, c2)); p.oval(-14, -5, 13, 10, p.vgrad(-15, 20, c, c2)); p.oval(8, -8, 15, 12, p.vgrad(-20, 24, c, c2)); });
 }
 export function hills(p: Pen, x: number, y: number, w: number, h: number, e: Env, seed = 1): void {
-  const se = SEASON[e.season], r = rng(seed);
-  const far = e.festive ? mix(FESTIVE.hill, '#8a6aa0', 0.3) : se.hillFar, near = e.festive ? FESTIVE.hill : se.hillNear;
+  const se = pal(e), r = rng(seed);
+  const far = se.hillFar, near = se.hillNear;
   const ridge = (base: number, amp: number, col: string, col2: string, n: number) => {
     let d = `M${x} ${y + h} L${x} ${y + base}`;
     const step = w / n;
@@ -49,8 +48,8 @@ export function mist(p: Pen, x: number, y: number, w: number, h: number, t: numb
 }
 /** 水面：渐变 + 波纹线（动画）+ 岸边高光。reflect 为倒影用的天色。 */
 export function river(p: Pen, x: number, y: number, w: number, h: number, e: Env, t: number): void {
-  const se = SEASON[e.season];
-  const a = e.festive ? '#3a4a8a' : se.water[0], b = e.festive ? '#1f2a5a' : se.water[1];
+  const se = pal(e);
+  const a = se.water[0], b = se.water[1];
   p.rect(x, y, w, h, 0, p.vgrad(y, h, a, b));
   p.seg(x, y, x + w, y, INK, 3); p.seg(x, y + h, x + w, y + h, INK, 3);
   p.rect(x, y + 3, w, 5, 0, 'rgba(255,255,255,0.22)');
@@ -67,7 +66,7 @@ export function ripple(p: Pen, x: number, y: number, t: number, e: Env): void {
 
 // ------------------------------------------------------------------ 树
 export function tree(p: Pen, x: number, y: number, s: number, kind: number, e: Env, seed: number, t = 0): void {
-  const se = SEASON[e.season];
+  const se = pal(e);
   const sway = Math.sin(t * 1.1 + seed) * 1.2;
   p.at(x, y, s, () => {
     p.shadow(4, 1, 20, 0.22);
@@ -138,8 +137,8 @@ export function bridge(p: Pen, x: number, y: number, w: number): void {
 }
 /** 石板路面：圆角石块拼成。返回前先画底色。 */
 export function cobble(p: Pen, x: number, y: number, w: number, h: number, e: Env, seed: number): void {
-  const se = SEASON[e.season], r = rng(seed);
-  const base = e.festive ? '#b8a890' : e.season === 3 ? '#eceae4' : se.path;
+  const se = pal(e), r = rng(seed);
+  const base = e.festive || e.moon ? se.path : e.season === 3 ? '#eceae4' : se.path;
   p.rect(x, y, w, h, Math.min(8, h / 2), tone(base, -0.1), INK, 2.2);
   const cw = 13, rh = Math.max(7, Math.min(10, h / 2 - 1));
   for (let yy = y + 2, row = 0; yy + rh <= y + h - 1; yy += rh + 1, row++) {
@@ -151,8 +150,8 @@ export function cobble(p: Pen, x: number, y: number, w: number, h: number, e: En
 export interface RoadDef { pts: [number, number][]; width: number; seed: number }
 /** 一组路一起画：先统一描边，再统一铺路面，路与路相接处没有断节。 */
 export function roadSet(p: Pen, roads: RoadDef[], e: Env): void {
-  const se = SEASON[e.season];
-  const base = e.festive ? '#b8a890' : e.season === 3 ? '#eceae4' : se.path;
+  const se = pal(e);
+  const base = e.festive || e.moon ? se.path : e.season === 3 ? '#eceae4' : se.path;
   const sms = roads.map((r) => smooth(r.pts));
   roads.forEach((r, i) => p.line(sms[i], INK, r.width + 5));
   roads.forEach((r, i) => p.line(sms[i], tone(base, -0.16), r.width + 1.6));
@@ -182,12 +181,12 @@ export function fenceRun(p: Pen, x: number, y: number, w: number, e: Env): void 
 }
 export function flowers(p: Pen, x: number, y: number, e: Env, seed: number): void {
   if (e.season === 3) return;
-  const se = SEASON[e.season];
+  const se = pal(e);
   const cols = [se.bloom, '#ffffff', '#f6d15a'];
   for (let i = 0; i < 3; i++) { p.seg(x + i * 5, y, x + i * 5, y - 4, '#4a9a3a', 1.4); p.circle(x + i * 5, y - 5, 2.3, cols[(seed + i) % 3], INK, 1); }
 }
 export function grassTuft(p: Pen, x: number, y: number, e: Env, seed: number): void {
-  const se = SEASON[e.season];
+  const se = pal(e);
   for (let i = 0; i < 3; i++) p.seg(x + (i - 1) * 3, y, x + (i - 1) * 3.6 + ((seed + i) % 3 - 1), y - 6 - (i % 2) * 2, se.leaf[1], 1.8);
 }
 void rgba; void tau;
