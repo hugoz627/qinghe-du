@@ -24,6 +24,7 @@ import { drawBackdrop, skyGradient, weatherFx } from './gfx/ambient';
 import { blit, sprite } from './gfx/cache';
 import { drawFarmLive, drawWideBg } from './gfx/farmscape';
 import { Pen } from './gfx/pen';
+import { setFigurePx } from './gfx/people';
 
 /** 逻辑宽度。手机竖屏固定 390；电脑宽屏时随窗口变宽（界面按宽屏布局），旧界面仍画在 COL 宽的中间栏里。 */
 export let LW = 390;
@@ -189,6 +190,9 @@ export class App {
   }
 
   frame(tMs: number): void {
+    // 静景页（标题/小镇/农田）动画幅度小，限到约 30 帧，省电省发热；有点击或按下时立即重绘，不影响手感
+    const ambient = this.scene === 'title' || (this.scene === 'game' && (this.tab === 'town' || this.tab === 'farm') && !this.story);
+    if (ambient && this.lastFrame && tMs - this.lastFrame < 29 && !this.ui.taps.length && !this.ui.pointer.down) return;
     const dt = this.lastFrame ? Math.min(0.25, (tMs - this.lastFrame) / 1000) : 0;
     this.lastFrame = tMs;
     this.t += dt;
@@ -208,6 +212,7 @@ export class App {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     } else { ctx.fillStyle = '#2b2620'; ctx.fillRect(0, 0, this.cssW * this.dpr, this.cssH * this.dpr); }
     const k = this.scale * this.dpr;
+    setFigurePx(k);
     ctx.setTransform(k, 0, 0, k, this.offX * this.dpr, this.offY * this.dpr);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, LW, this.LH); ctx.clip();

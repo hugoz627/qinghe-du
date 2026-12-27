@@ -12,7 +12,7 @@ import type { App } from '../app';
 import { setLW } from '../app';
 import { blit, sprite } from '../gfx/cache';
 import { drawBuildingAnim, drawBuildingStatic, SPRITE_BOX } from '../gfx/buildings';
-import { drawFigure, drawPortrait, type Pose } from '../gfx/people';
+import { drawFigure, drawPortrait, setFigurePx, type Pose } from '../gfx/people';
 import { INK, Pen, tone } from '../gfx/pen';
 import { GOLD, WOOD } from '../gfx/palette';
 import { FILLER_BOX, FILLER_KINDS, drawFiller } from '../gfx/fillers';
@@ -54,6 +54,7 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   c.beginPath(); c.rect(view.x, view.y, view.w, view.h); c.clip();
   c.translate(view.x + (view.w - W * sc) / 2, view.y); c.scale(sc, sc);
   const p = new Pen(c);
+  setFigurePx(px);
   // 底图（缓存）
   const bg = sprite(`townbg:${env.season}:${env.festive}:${Math.round(W)}:${Math.round(PXt)}:${Math.round(gridW)}`, W, MAP_H, 0, 0, px, (pp) => drawTownBg(pp, W, MAP_H, env, PXt, gridW));
   blit(c, bg, 0, 0);
@@ -149,6 +150,7 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
     drawPlaque(p, g.cx, g.base - 96 * SS - 8, `${BUILDING_BY_ID[b.id].name}${b.level ? ' · ' + b.level + '级' : ' · 废墟'}`);
   }
   c.restore();
+  setFigurePx(app.scale * app.dpr);
 
   // ---- 点击区（屏幕逻辑坐标）
   for (let i = 0; i < TOWN_COLS * TOWN_ROWS; i++) {

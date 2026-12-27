@@ -3,6 +3,7 @@
 // 单位坐标：脚底中心为原点，向上为负 y，身高约 100×H。
 import { INK, Pen, tone, tracePath } from './pen';
 import { GOLD, RED, WOOD } from './palette';
+import { blit, sprite } from './cache';
 
 export type Pose = 'idle' | 'walk' | 'work' | 'rest';
 export type Expr = 'calm' | 'smile' | 'stern' | 'sad' | 'kind' | 'sly' | 'bright' | 'joy';
@@ -57,31 +58,50 @@ export const LOOKS: Record<string, Look> = {
     brow: 2.8, browTilt: 0.12, nose: 1.2, mouthW: 3.6, hairStyle: 'futou', garb: 'long', prop: 'scroll', bg: ['#d6ece6', '#9cccc2'] },
 };
 
-export interface FigOpts { pose: Pose; t: number; dir: number; expr?: Expr; prop?: boolean; seed?: number }
+export interface FigOpts { pose: Pose; t: number; dir: number; expr?: Expr; prop?: boolean; seed?: number; blink?: boolean }
 const clampN = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-/** 地图小人。(x,y) 为脚底，h 为目标像素身高（以 H=1 的人为准，高矮由各人 H 决定）。 */
+let figPx = 2;
+/** 每帧由界面层告知"每逻辑像素对应的设备像素数"，缓存的人物图按它取清晰度。 */
+export function setFigurePx(v: number): void { figPx = v; }
+const TAU = Math.PI * 2;
+/** 地图小人。(x,y) 为脚底，h 为目标像素身高（以 H=1 的人为准，高矮由各人 H 决定）。
+ *  走、干活按相位量化成 10/12 帧缓存成精灵图；站、坐只有 1 帧（外加眨眼一帧）。 */
 export function drawFigure(p: Pen, id: string, x: number, y: number, h: number, o: FigOpts): void {
   const look = LOOKS[id] ?? LOOKS.tianbo;
   const s = h / 100;
   const px = clampN(1.4 + s * 1.3, 1.5, 3.2);
   const U = px / s / 3;
   p.shadow(x, y + 1, h * 0.27 * (0.8 + look.sw / 40), 0.3);
-  const oo = { ...o, expr: o.expr && o.expr !== 'calm' ? o.expr : DEFAULT_EXPR[id] ?? 'calm' };
-  p.at(x, y, s, () => body(p, look, oo, U, false));
+  const expr = o.expr && o.expr !== 'calm' ? o.expr : DEFAULT_EXPR[id] ?? 'calm';
+  const walk = o.pose === 'walk', work = o.pose === 'work';
+  const N = walk ? 10 : work ? 12 : 1, rate = walk ? 8.5 : work ? 5.2 : 1.5;
+  const phase = (((o.t * rate + (o.seed ?? 0)) % TAU) + TAU) % TAU;
+  const f = N === 1 ? 0 : Math.floor((phase / TAU) * N) % N;
+  const blink = N === 1 && ((o.t * 0.8 + (o.seed ?? 0) * 0.37) % 4.2) > 4.08;
+  const key = `fig:${id}:${o.pose}:${expr}:${o.dir < 0 ? 'L' : 'R'}:${f}:${blink ? 1 : 0}:${o.prop === false ? 0 : 1}:${Math.round(h)}`;
+  const spr = sprite(key, 100, 150, 50, 138, figPx * s, (pp) => body(pp, look, { pose: o.pose, t: ((f / N) * TAU) / rate, seed: 0, dir: o.dir, expr, prop: o.prop, blink }, U, false));
+  blit(p.c, spr, x, y, s);
 }
 /** 胸像：在 (x,y,size,size) 的方块里构图，底边对齐方块底边；帽、髻可以探出上沿（见 drawPortraitCard）。双手在胸前拿着东西。 */
-export function drawPortrait(p: Pen, id: string, x: number, y: number, size: number, expr: Expr = DEFAULT_EXPR[id] ?? 'calm', t = 0): void {
+export function drawPortrait(p: Pen, id: string, x: number, y: number, size: number, expr: Expr = DEFAULT_EXPR[id] ?? 'calm', t = 0, still = false): void {
   const look = LOOKS[id] ?? LOOKS.tianbo;
   const rig = rigOf(look, { pose: 'idle', t, dir: 1 }, false);
   const T = look.face.top * look.hs;
   const ex = look.hairStyle === 'hat' ? T * 0.95 : look.hairStyle === 'cap' ? T * 0.6 + 3 : look.hairStyle === 'futou' ? T * 0.72 + 3 : look.hairStyle === 'bun' ? 17 : look.hairStyle === 'buns' ? 10 : 8;
   const bottom = rig.ny + 30, top = rig.hy - T - ex;
   const s = Math.min((size * 0.9) / (2 * look.sw + 10), (size * 1.06) / (bottom - top));
-  p.at(x + size / 2, y + size, s, () => { p.c.translate(0, -bottom); body(p, look, { pose: 'idle', t, dir: 1, expr, prop: true }, 1 / s * 0.9, true); });
+  p.at(x + size / 2, y + size, s, () => { p.c.translate(0, -bottom); body(p, look, { pose: 'idle', t, dir: 1, expr, prop: true, blink: still ? false : undefined }, 1 / s * 0.9, true); });
 }
 /** 带底的头像卡：圆角方块，帽子和发髻可以探出上沿和两侧。 */
-export function drawPortraitCard(p: Pen, id: string, x: number, y: number, size: number, expr: Expr = DEFAULT_EXPR[id] ?? 'calm', t = 0, ring = INK): void {
+/** 头像卡（缓存成图；不眨眼，列表里 7 张同时画也不费力）。 */
+export function drawPortraitCard(p: Pen, id: string, x: number, y: number, size: number, expr: Expr = DEFAULT_EXPR[id] ?? 'calm', t = 0): void {
+  const m = size * 0.2;
+  const spr = sprite(`card:${id}:${expr}:${Math.round(size)}`, size + m * 2, size * 1.5, m, size * 0.4, figPx, (pp) => portraitCardRaw(pp, id, 0, 0, size, expr, 0.0));
+  blit(p.c, spr, x, y);
+  void t;
+}
+function portraitCardRaw(p: Pen, id: string, x: number, y: number, size: number, expr: Expr, t: number, ring = INK): void {
   const look = LOOKS[id] ?? LOOKS.tianbo;
   const c = p.c, r = size * 0.16;
   p.rect(x, y, size, size, r, p.vgrad(y, size, look.bg[0], look.bg[1]), ring, 2.4);
@@ -91,7 +111,7 @@ export function drawPortraitCard(p: Pen, id: string, x: number, y: number, size:
   c.rect(x - size * 0.12, y - size * 0.34, size * 1.24, size * 0.34 + size * 0.5);
   c.moveTo(x, y + size * 0.5); c.lineTo(x, y + size - r); c.arcTo(x, y + size, x + r, y + size, r); c.lineTo(x + size - r, y + size); c.arcTo(x + size, y + size, x + size, y + size - r, r); c.lineTo(x + size, y + size * 0.5); c.closePath();
   c.clip();
-  drawPortrait(p, id, x, y, size, expr, t);
+  drawPortrait(p, id, x, y, size, expr, t, true);
   c.restore();
   p.rect(x, y, size, size, r, undefined, ring, 2.4);
 }
@@ -380,7 +400,7 @@ function head(p: Pen, L: Look, o: FigOpts, lw: (n: number) => number, Uh: number
   const f = L.face, lwh = (n: number) => n * Uh * 0.82;
   const EG = L.eyeGap * 1.05, EW = L.eyeW * 1.2;      // 五官放大一档，小尺寸也读得出
   const sk0 = tone(L.skin[0], 0.1), sk1 = tone(L.skin[1], 0.07);
-  const blink = ((o.t * 0.8 + (o.seed ?? 0) * 0.37) % 4.2) > 4.08;
+  const blink = o.blink ?? ((o.t * 0.8 + (o.seed ?? 0) * 0.37) % 4.2) > 4.08;
   void lw;
   // ---- 后发 / 后饰
   hairBack(p, L, lwh, ph);

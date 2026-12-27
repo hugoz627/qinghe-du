@@ -50,7 +50,8 @@ export function tracePath(c: Ctx, d: string): void {
   }
 }
 export function ellipsePath(c: Ctx, x: number, y: number, rx: number, ry: number, rot = 0): void {
-  // 四段三次贝塞尔近似椭圆：不用 save/transform，也不依赖 ctx.ellipse（微信里不一定有）。
+  // 圆直接用 arc；椭圆用四段三次贝塞尔近似：不用 save/transform，也不依赖 ctx.ellipse（微信里不一定有）。
+  if (rx === ry) { c.beginPath(); c.arc(x, y, rx, 0, tau); return; }
   const k = 0.5523;
   const co = rot ? Math.cos(rot) : 1, si = rot ? Math.sin(rot) : 0;
   const P = (px: number, py: number): [number, number] => [x + px * co - py * si, y + px * si + py * co];
