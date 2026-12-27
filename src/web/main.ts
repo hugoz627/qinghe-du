@@ -8,6 +8,7 @@ if (qs.has('gallery')) { void import('./gallery').then((g) => g.runGallery(canva
 const plat = createWebPlatform(canvas);
 fitCanvas(canvas, plat);
 const app = new App(plat);
+if (qs.has('seed')) app.fixedSeed = +(qs.get('seed') ?? 0) | 0;
 const onResize = () => { fitCanvas(canvas, plat); app.resize(); };
 window.addEventListener('resize', onResize);
 window.addEventListener('orientationchange', onResize);

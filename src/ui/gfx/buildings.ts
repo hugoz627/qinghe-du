@@ -1,9 +1,10 @@
 // 建筑：3/4 俯视（斜投影），正面 + 右侧面 + 屋顶三个面，光从左上来。
 // 坐标：原点在建筑底边中点，向上为负 y，设计宽度约 ±60，高度 ≤ 122。
-import { INK, Pen, rgba, tau } from './pen';
-import { CLOTH, GOLD, RED, STONE, THATCH, TILE, WALL, WOOD } from './palette';
+import { INK, Pen, rgba, tau, tone } from './pen';
+import { CLOTH, GOLD, RED, SEASON, STONE, THATCH, TILE, WALL, WOOD } from './palette';
 
 export interface BOpts { L: number; season: number; festive: boolean }
+let FEST = false;
 export const tierOf = (L: number): 1 | 2 | 3 => (L >= 5 ? 3 : L >= 3 ? 2 : 1);
 export const SPRITE_BOX = { w: 160, h: 140, ox: 80, oy: 124 };
 const SOFT = 'rgba(70,48,42,0.45)';
@@ -72,7 +73,7 @@ function snowCap(p: Pen, rx0: number, rx1: number, ye: number, ridgeY: number, d
   p.path(s + 'Z', p.vgrad(ridgeY, sy - ridgeY + 8, '#ffffff', '#e4f0f4'), 'rgba(70,48,42,0.65)', 1.8);
 }
 /** 单坡披檐（重檐的下层檐）。 */
-function pent(p: Pen, x0: number, x1: number, yEave: number, depth: number, d: number, roof: Roof, snow: boolean): void {
+export function pent(p: Pen, x0: number, x1: number, yEave: number, depth: number, d: number, roof: Roof, snow: boolean): void {
   const dx = d * 0.6, dy = -d * 0.36, o = 8;
   const rise = depth;
   p.poly([x1 + o, yEave, x1 + o + dx * 0.55, yEave + dy * 0.55, x1 + o + dx * 0.55 - 2, yEave + dy * 0.55 - rise, x1 + 2, yEave - rise], p.vgrad(yEave - rise, rise, roof.lo, roof.line), INK, 3);
@@ -86,12 +87,14 @@ function pent(p: Pen, x0: number, x1: number, yEave: number, depth: number, d: n
 }
 export function window_(p: Pen, x: number, y: number, w: number, h: number, round = false): void {
   p.rect(x - 2, y - 2, w + 4, h + 4, round ? 5 : 1.5, WOOD.mid, INK, 2.4);
-  p.rect(x, y, w, h, round ? 4 : 0.8, p.vgrad(y, h, '#3d4f5e', '#6f8798'));
+  p.rect(x, y, w, h, round ? 4 : 0.8, FEST ? p.vgrad(y, h, '#ffd27a', '#f08a3a') : p.vgrad(y, h, '#3d4f5e', '#6f8798'));
+  if (FEST) { /* 窗花：红纸剪出的团花 */ const cx = x + w / 2, cy = y + h / 2, r = Math.min(w, h) * 0.38; p.circle(cx, cy, r, '#d8402c', INK, 1); p.star(cx, cy, r * 0.8, '#ffd27a', undefined, 0, 6, 0.45); p.circle(cx, cy, r * 0.22, '#d8402c'); }
   p.seg(x + w / 2, y, x + w / 2, y + h, WOOD.hi, 1.6);
   p.seg(x, y + h / 2, x + w, y + h / 2, WOOD.hi, 1.6);
   p.seg(x + 1.6, y + 2, x + w * 0.4, y + 2, 'rgba(255,255,255,0.5)', 1.4);
 }
 export function door(p: Pen, x: number, y0: number, w: number, h: number, curtain?: string): void {
+  if (FEST) { /* 春联：门两侧红纸金字，门楣横批 */ for (const sx of [-1, 1]) { p.rect(x + sx * (w / 2 + 4.2) - 2.2, y0 - h + 2, 4.4, h - 5, 0.8, '#d8402c', INK, 1.1); p.seg(x + sx * (w / 2 + 4.2), y0 - h + 6, x + sx * (w / 2 + 4.2), y0 - h + 9, '#ffd27a', 1.4); p.seg(x + sx * (w / 2 + 4.2), y0 - h + 12, x + sx * (w / 2 + 4.2), y0 - h + 15, '#ffd27a', 1.4); } p.rect(x - w / 2, y0 - h - 5, w, 4.4, 0.8, '#d8402c', INK, 1.1); p.circle(x, y0 - h - 2.8, 1.2, '#ffd27a'); }
   p.path(`M${x - w / 2} ${y0} V${y0 - h + 6} Q${x} ${y0 - h - 3} ${x + w / 2} ${y0 - h + 6} V${y0} Z`, p.hgrad(x - w / 2, w, WOOD.hi, WOOD.mid, WOOD.lo), INK, 2.6);
   p.seg(x, y0, x, y0 - h + 2, WOOD.line, 1.4);
   p.circle(x - 3, y0 - h / 2, 1.3, GOLD.mid); p.circle(x + 3, y0 - h / 2, 1.3, GOLD.mid);
@@ -104,11 +107,11 @@ export function lantern(p: Pen, x: number, y: number, s = 1, col: string = RED.m
   p.seg(x - 2.6 * s, y + 8 * s, x + 2.6 * s, y + 8 * s, GOLD.mid, 1.6);
   p.seg(x, y + 9 * s, x, y + 13 * s, RED.hi, 1.4);
 }
-function sack(p: Pen, x: number, y: number, s = 1): void {
+export function sack(p: Pen, x: number, y: number, s = 1): void {
   p.path(`M${x - 6 * s} ${y} Q${x - 8 * s} ${y - 9 * s} ${x - 3 * s} ${y - 12 * s} L${x + 3 * s} ${y - 12 * s} Q${x + 8 * s} ${y - 9 * s} ${x + 6 * s} ${y} Z`, p.vgrad(y - 12 * s, 12 * s, '#f9edc8', '#d9c08a'), INK, 2);
   p.seg(x - 3 * s, y - 11 * s, x + 3 * s, y - 11 * s, '#b0905a', 1.6);
 }
-function crate(p: Pen, x: number, y: number, w: number, h: number): void {
+export function crate(p: Pen, x: number, y: number, w: number, h: number): void {
   p.rect(x, y - h, w, h, 1, p.vgrad(y - h, h, WOOD.hi, WOOD.mid), INK, 2.2);
   p.seg(x, y - h / 2, x + w, y - h / 2, WOOD.line, 1.2); p.seg(x + w / 2, y - h, x + w / 2, y, WOOD.line, 1.2);
 }
@@ -117,15 +120,15 @@ export function bush(p: Pen, x: number, y: number, s: number, season: number): v
   p.oval(x, y - 6 * s, 9 * s, 7 * s, p.vgrad(y - 13 * s, 13 * s, c, c2), INK, 2);
   p.oval(x - 3 * s, y - 8 * s, 3 * s, 2 * s, 'rgba(255,255,255,0.45)');
 }
-function pot(p: Pen, x: number, y: number, col: string): void {
+export function pot(p: Pen, x: number, y: number, col: string): void {
   p.path(`M${x - 4} ${y} L${x - 5} ${y - 6} H${x + 5} L${x + 4} ${y} Z`, '#c8794a', INK, 1.8);
   p.circle(x - 2, y - 9, 2.6, col, INK, 1.2); p.circle(x + 2, y - 10, 2.6, col, INK, 1.2); p.circle(x, y - 7, 2, '#7bbf5a', INK, 1);
 }
-function plaque(p: Pen, x: number, y: number, w: number, h: number, s: string, size = 7): void {
+export function plaque(p: Pen, x: number, y: number, w: number, h: number, s: string, size = 7): void {
   p.rect(x - w / 2, y - h / 2, w, h, 2, p.vgrad(y - h / 2, h, GOLD.hi, GOLD.mid), INK, 2);
   p.text(s, x, y + 0.5, size, INK, undefined, 0, 'center', 800);
 }
-function sign(p: Pen, x: number, y: number, s: string, col: string = RED.mid): void { // 竖幌子
+export function sign(p: Pen, x: number, y: number, s: string, col: string = RED.mid): void { // 竖幌子
   p.seg(x, y - 22, x, y + 8, WOOD.lo, 2.6);
   p.rect(x - 6, y - 20, 12, 24, 1.5, p.vgrad(y - 20, 24, col, RED.lo), INK, 2);
   p.text(s, x, y - 8, 9, '#fff6dc', undefined, 0, 'center', 800);
@@ -245,7 +248,7 @@ function dock(p: Pen, o: BOpts): void {
 }
 
 // ============================================================== 集市
-function awning(p: Pen, x0: number, x1: number, y: number, h: number, c1: string, c2: string): void {
+export function awning(p: Pen, x0: number, x1: number, y: number, h: number, c1: string, c2: string): void {
   const n = Math.round((x1 - x0) / 9);
   p.poly([x0 - 4, y, x1 + 4, y, x1 - 1, y - h, x0 + 1, y - h], p.vgrad(y - h, h, '#fff', '#fff'), INK, 2.6);
   for (let i = 0; i < n; i++) {
@@ -365,11 +368,12 @@ function ruin(p: Pen, o: BOpts): void {
 }
 
 type Fn = (p: Pen, o: BOpts) => void;
-const REGISTRY: Record<string, Fn> = { house, granary, dock, market, mill, temple };
+const REGISTRY: Record<string, Fn> = { house, granary, dock, market, mill, temple, brewery, loom, teahouse, apothecary, school, shed, canal, weir };
 export const HAS_ART = (id: string): boolean => id in REGISTRY;
 
 /** 静态部分（缓存成精灵图） */
 export function drawBuildingStatic(p: Pen, id: string, o: BOpts): void {
+  FEST = o.festive;
   if (o.L <= 0) { ruin(p, o); return; }
   const f = REGISTRY[id];
   if (f) f(p, o);
@@ -397,6 +401,14 @@ export function drawBuildingAnim(p: Pen, id: string, o: BOpts, t: number): void 
     const bob = Math.sin(t * 1.6) * 1.6;
     boat(p, T === 1 ? -40 : -46, -28 + bob, T === 1 ? 0.62 : 0.72, T >= 3);
     if (T >= 2) boat(p, 62, -40 - bob, 0.55, false);
+  }
+  if (id === 'brewery') { const fx = T === 1 ? 30 : T === 2 ? 34 : 70, fy = T === 1 ? -44 : T === 2 ? -52 : -64, sw = Math.sin(t * 3) * 3; p.path(`M${fx} ${fy} L${fx + 16 + sw} ${fy + 3} L${fx + 14 + sw * 1.4} ${fy + 12} L${fx} ${fy + 14} Z`, '#f6ecd0', INK, 1.8); p.text('酒', fx + 7.5 + sw * 0.6, fy + 7.4, 8, RED.mid, undefined, 0, 'center', 900); if (T >= 2) smoke(T === 2 ? -14 : 18, T === 2 ? -64 : -76); }
+  if (id === 'teahouse') { const fx = T === 1 ? -34 : T === 2 ? -46 : -54, fy = T === 1 ? -36 : T === 2 ? -44 : -52, sw = Math.sin(t * 2.6) * 2.4; p.path(`M${fx} ${fy} L${fx + 12 + sw} ${fy + 2} L${fx + 11 + sw * 1.3} ${fy + 20} L${fx} ${fy + 20} Z`, '#5aa04f', INK, 1.8); p.text('茶', fx + 5.6 + sw * 0.5, fy + 10, 9, '#fff6dc', undefined, 0, 'center', 900); for (let i = 0; i < 3; i++) { const k = (t * 0.5 + i / 3) % 1; p.circle(-6 + Math.sin(k * 5 + i) * 2, -22 - k * 16, 1.6 + k * 2.4, `rgba(240,240,236,${(1 - k) * 0.55})`); } }
+  if (id === 'apothecary' && T >= 2) smoke(T === 2 ? 14 : 8, T === 2 ? -52 : -66);
+  if (id === 'loom') { const sw = Math.sin(t * 2.2) * 1.6, x0 = T === 1 ? 26 : T === 2 ? 30 : 44; p.seg(x0, -26 + (T > 1 ? -2 : 0), x0 + sw, -26 + (T > 1 ? -2 : 0), 'rgba(0,0,0,0)', 0); }
+  if (id === 'canal' || id === 'weir') {
+    const w = T === 1 ? 50 : T === 2 ? 56 : 62;
+    for (let i = 0; i < 5; i++) { const k = (t * 0.5 + i * 0.21) % 1, xx = id === 'canal' ? -w + 6 + k * (2 * w - 12) : 0, yy = id === 'canal' ? -1 + (i % 2) * 2.4 : -((T === 1 ? 18 : T === 2 ? 24 : 28)) + 4 + k * ((T === 1 ? 18 : T === 2 ? 24 : 28) - 4); if (id === 'canal') p.seg(xx, yy, xx + 6, yy, 'rgba(255,255,255,0.8)', 1.4); else p.seg(-10 + i * 5, yy, -10 + i * 5, yy + 6, 'rgba(255,255,255,0.8)', 1.6); }
   }
   if (id === 'market' && T >= 2) {
     const sw = Math.sin(t * 3) * 3;
@@ -434,6 +446,204 @@ export function boat(p: Pen, x: number, y: number, s: number, big: boolean): voi
     else lantern(p, 24, -10, 0.7);
     p.seg(-4, 0, -22, 16, WOOD.lo, 2.8);
   });
+}
+
+// ============================================================== 其余八种
+function jar(p: Pen, x: number, y: number, k = 1): void {
+  p.path(`M${x - 6 * k} ${y} Q${x - 9.5 * k} ${y - 9 * k} ${x - 5 * k} ${y - 15 * k} L${x + 5 * k} ${y - 15 * k} Q${x + 9.5 * k} ${y - 9 * k} ${x + 6 * k} ${y} Z`, p.hgrad(x - 8 * k, 16 * k, '#d9a068', '#b97a44', '#8a5230'), INK, 2);
+  p.rect(x - 5.6 * k, y - 19 * k, 11.2 * k, 5.4 * k, 2, RED.mid, INK, 1.6); p.seg(x - 4 * k, y - 8 * k, x + 4 * k, y - 8 * k, 'rgba(255,230,190,0.5)', 1.4);
+}
+function barrel(p: Pen, x: number, y: number, k = 1): void {
+  p.rect(x - 8 * k, y - 15 * k, 16 * k, 15 * k, 4 * k, p.hgrad(x - 8 * k, 16 * k, WOOD.hi, WOOD.mid, WOOD.lo), INK, 2);
+  for (const yy of [-11, -4]) p.seg(x - 8 * k, y + yy * k, x + 8 * k, y + yy * k, '#4a4038', 1.8);
+}
+function chimney(p: Pen, x: number, y: number): void { p.rect(x - 4.4, y, 8.8, 16, 1, p.vgrad(y, 16, WALL.hi, WALL.lo), INK, 2.2); p.rect(x - 6.4, y - 3, 12.8, 4.4, 1, STONE.mid, INK, 1.8); }
+function logs(p: Pen, x: number, y: number, n: number): void {
+  for (let i = 0; i < n; i++) { const row = i < 3 ? 0 : 1, c = i < 3 ? i : i - 3, lx = x + c * 9 + row * 4.5, ly = y - row * 8; p.rect(lx - 8, ly - 7, 17, 7, 3.4, p.vgrad(ly - 7, 7, WOOD.hi, WOOD.lo), INK, 1.8); p.oval(lx + 8.6, ly - 3.5, 2.6, 3.4, '#e9c48a', INK, 1.4); p.circle(lx + 8.6, ly - 3.5, 0.9, WOOD.lo); }
+}
+function brewery(p: Pen, o: BOpts): void {
+  const t = tierOf(o.L), snow = o.season === 3, wall: [string, string] = ['#f7e6d2', '#d9b896'];
+  if (t === 1) {
+    hall(p, { x0: -26, x1: 20, h: 22, d: 24, rise: 17, snow, wall, over: 6 });
+    door(p, -6, 0, 12, 18, CLOTH.blue); window_(p, 6, -17, 8, 7); jar(p, -36, 2); jar(p, -29, -1, 0.85); jar(p, 32, 2); barrel(p, 40, 3);
+    p.seg(30, 0, 30, -44, INK, 4.6); p.seg(30, 0, 30, -44, WOOD.mid, 2.2);
+  } else if (t === 2) {
+    hall(p, { x0: -34, x1: 26, h: 28, d: 28, rise: 22, snow, wall, over: 7, stepGable: true });
+    chimney(p, -14, -60); door(p, -8, 0, 14, 21, RED.mid); window_(p, 8, -22, 9, 8); window_(p, -30, -22, 8, 8); plaque(p, -8, -33, 18, 8, '酒', 7);
+    jar(p, -44, 2); jar(p, -36, 0, 0.9); jar(p, -40, -13, 0.8); barrel(p, 38, 3); barrel(p, 48, 2, 0.85);
+    p.seg(34, 0, 34, -52, INK, 4.6); p.seg(34, 0, 34, -52, WOOD.mid, 2.2);
+  } else {
+    wallBox(p, { x0: -40, x1: 38, h: 26, d: 34, wall });
+    door(p, -4, 0, 18, 22, RED.mid); window_(p, 16, -20, 11, 10); window_(p, -34, -20, 10, 10);
+    pent(p, -40, 38, -24, 9, 34, TILE, snow);
+    p.at(0, -32, 1, () => { hall(p, { x0: -30, x1: 28, h: 24, d: 28, rise: 24, snow, wall, over: 10, curve: 6, stepGable: true, noShadow: true }); window_(p, -20, -17, 10, 10); window_(p, 8, -17, 10, 10); p.rect(-32, -3, 62, 3.2, 1, WOOD.mid, INK, 1.8); });
+    plaque(p, -4, -60, 28, 11, '酒坊', 8); chimney(p, 18, -72);
+    for (const x of [-50, -42, -34]) jar(p, x, 3, 0.95 + (x % 3) * 0.04); barrel(p, 50, 3, 1.1); barrel(p, 62, 2, 0.9); lantern(p, -26, -24, 0.8); lantern(p, 18, -24, 0.8);
+    p.seg(70, 2, 70, -64, INK, 4.8); p.seg(70, 2, 70, -64, WOOD.mid, 2.4);
+  }
+}
+function loom(p: Pen, o: BOpts): void {
+  const t = tierOf(o.L), snow = o.season === 3, wall: [string, string] = ['#efe6f2', '#cdbad6'];
+  const frame = (x: number, y: number, w: number, h: number) => { // 织机：木框 + 经线 + 布面
+    p.rect(x, y - h, w, h, 1, '#2a1c18', INK, 2);
+    for (let i = 1; i < 7; i++) p.seg(x + (w * i) / 7, y - h + 2, x + (w * i) / 7, y - 2, 'rgba(245,235,210,0.7)', 0.9);
+    p.rect(x + 2, y - 8, w - 4, 6, 1, '#d8574a', INK, 1.2); p.seg(x + 1, y - h + 3, x + w - 1, y - h + 3, WOOD.hi, 2.4);
+  };
+  const line = (x0: number, x1: number, y: number, cols: string[]) => { // 晒布：横杆上垂着几匹布
+    p.seg(x0, y, x1, y, INK, 3.6); p.seg(x0, y, x1, y, WOOD.mid, 1.8);
+    cols.forEach((c, i) => { const w = (x1 - x0) / cols.length - 2, bx = x0 + 1 + i * (w + 2); p.rect(bx, y, w, 20 + (i % 2) * 5, 1, p.vgrad(y, 24, c, tone(c, -0.2)), INK, 1.6); p.seg(bx + w * 0.35, y + 2, bx + w * 0.35, y + 18, 'rgba(255,255,255,0.35)', 1.2); });
+    for (const x of [x0, x1]) p.seg(x, y, x, y + 30, INK, 3.2), p.seg(x, y, x, y + 30, WOOD.lo, 1.5);
+  };
+  if (t === 1) {
+    hall(p, { x0: -26, x1: 20, h: 22, d: 24, rise: 16, thatch: true, snow, wall, over: 6 });
+    frame(-18, 0, 16, 17); door(p, 8, 0, 11, 18); line(26, 54, -26, ['#4f7fb0', '#f2c14e']);
+  } else if (t === 2) {
+    hall(p, { x0: -34, x1: 24, h: 28, d: 28, rise: 21, snow, wall, over: 7 });
+    frame(-28, 0, 22, 22); door(p, 6, 0, 13, 21, CLOTH.blue); window_(p, 14, -23, 8, 8); plaque(p, -8, -33, 18, 8, '织', 7);
+    line(30, 64, -28, ['#4f7fb0', '#d4432e', '#f2c14e']);
+  } else {
+    wallBox(p, { x0: -40, x1: 36, h: 26, d: 34, wall });
+    frame(-34, 0, 26, 21); door(p, 10, 0, 16, 22, CLOTH.blue); window_(p, 22, -21, 9, 9);
+    pent(p, -40, 36, -24, 9, 34, TILE, snow);
+    p.at(0, -32, 1, () => { hall(p, { x0: -28, x1: 26, h: 24, d: 26, rise: 22, snow, wall, over: 9, curve: 5, stepGable: true, noShadow: true }); window_(p, -18, -17, 10, 10); window_(p, 6, -17, 10, 10); });
+    plaque(p, 0, -58, 26, 10, '织坊', 8);
+    line(44, 82, -30, ['#4f7fb0', '#d4432e', '#f2c14e', '#7ab55a']);
+    for (const [x, c] of [[-50, '#365a84'], [-62, '#a82c20']] as const) { p.oval(x, 1, 10, 4, '#7a6a52', INK, 1.8); p.oval(x, -7, 9, 3.4, c, INK, 1.8); p.rect(x - 10, -9, 20, 8, 2, p.hgrad(x - 10, 20, WOOD.hi, WOOD.lo), INK, 1.8); p.oval(x, -9, 8.4, 3, c, INK, 1.4); }
+  }
+}
+function teahouse(p: Pen, o: BOpts): void {
+  const t = tierOf(o.L), snow = o.season === 3;
+  const bushes = (x0: number, n: number) => { for (let i = 0; i < n; i++) bush(p, x0 + i * 13, 2 - (i % 2) * 3, 0.78, o.season); };
+  const pavilion = (x0: number, x1: number, h: number, rise: number, curve: number, yOff = 0) => {
+    p.poly([x1, yOff, x1 + 12, yOff - 7, x1 + 12, yOff - h - 7, x1, yOff - h], 'rgba(36,44,30,0.0)');
+    for (const x of [x0 + 3, x1 - 3]) p.rect(x - 3, yOff - h, 6, h, 1, p.hgrad(x - 3, 6, RED.hi, RED.mid, RED.lo), INK, 2.2);
+    p.rect(x0 + 6, yOff - h + 6, x1 - x0 - 12, h - 8, 0, p.vgrad(yOff - h, h, '#4a3a30', '#2a201a'));
+    hall(p, { x0: x0 - 4, x1: x1 + 4, h: 3, d: 20, rise, over: 8, curve, snow, red: true, noShadow: true, wall: [WOOD.hi, WOOD.mid], noRoof: false });
+  };
+  if (t === 1) {
+    p.poly([-30, 2, 28, 2, 36, -4, -22, -4], 'rgba(120,80,40,0.35)');
+    for (const x of [-26, 24]) p.rect(x - 2.6, -30, 5.2, 32, 1, p.hgrad(x - 2.6, 5.2, WOOD.hi, WOOD.mid, WOOD.lo), INK, 2);
+    p.at(0, -26, 1, () => hall(p, { x0: -34, x1: 32, h: 3, d: 22, rise: 15, thatch: true, over: 8, snow, noShadow: true, wall: [WOOD.hi, WOOD.mid] }));
+    p.rect(-14, -12, 26, 3, 1, WOOD.mid, INK, 1.8); for (const x of [-10, 8]) p.seg(x, -9, x, 0, WOOD.lo, 2.4); p.oval(-14, -1, 6, 2.4, WOOD.mid, INK, 1.4); p.oval(14, -1, 6, 2.4, WOOD.mid, INK, 1.4);
+    p.path('M-6 -12 q-2 -6 2 -7 h6 q4 1 2 7 Z', '#d8d0c0', INK, 1.6); bushes(34, 2);
+    p.seg(-34, -4, -34, -36, INK, 4.4); p.seg(-34, -4, -34, -36, WOOD.mid, 2.2);
+  } else if (t === 2) {
+    p.poly([-40, 3, 36, 3, 46, -4, -30, -4], 'rgba(120,80,40,0.3)');
+    pavilion(-38, 34, 30, 22, 7);
+    p.rect(-16, -14, 30, 4, 1, WOOD.mid, INK, 1.8); for (const x of [-12, 10]) p.seg(x, -10, x, 0, WOOD.lo, 2.6);
+    lantern(p, -28, -26, 0.9); lantern(p, 26, -26, 0.9); plaque(p, 0, -44, 22, 9, '茶坊', 7.5); bushes(42, 3);
+    p.seg(-46, -4, -46, -44, INK, 4.4); p.seg(-46, -4, -46, -44, WOOD.mid, 2.2);
+  } else {
+    p.poly([-46, 4, 42, 4, 52, -4, -36, -4], 'rgba(120,80,40,0.3)');
+    pavilion(-44, 40, 30, 20, 8);
+    p.at(0, -30, 1, () => { for (const x of [-26, 26]) p.rect(x - 2.6, -26, 5.2, 28, 1, p.hgrad(x - 2.6, 5.2, RED.hi, RED.mid, RED.lo), INK, 2); hall(p, { x0: -34, x1: 34, h: 3, d: 20, rise: 20, over: 10, curve: 8, snow, red: true, noShadow: true, wall: [WOOD.hi, WOOD.mid] }); plaque(p, 0, -22, 22, 9, '茶', 8); });
+    p.rect(-20, -14, 36, 4, 1, WOOD.mid, INK, 1.8); for (const x of [-16, 12]) p.seg(x, -10, x, 0, WOOD.lo, 2.6);
+    for (const x of [-36, 34]) lantern(p, x, -26, 0.95); lantern(p, -14, -70, 0.8); lantern(p, 14, -70, 0.8);
+    bushes(50, 3); for (let i = 0; i < 4; i++) p.seg(-48 + i * 4, 6, -46 + i * 4, 10, '#4f9f45', 1.4);
+    p.seg(-54, -4, -54, -52, INK, 4.6); p.seg(-54, -4, -54, -52, WOOD.mid, 2.4);
+  }
+}
+function apothecary(p: Pen, o: BOpts): void {
+  const t = tierOf(o.L), snow = o.season === 3, wall: [string, string] = ['#e4f0ea', '#b4cfc2'];
+  const tray = (x: number, y: number, r: number, col: string) => { p.oval(x, y, r, r * 0.4, p.vgrad(y - 4, 8, '#e0c288', '#b88e48'), INK, 1.8); p.oval(x, y - 1.4, r - 2, r * 0.3, col); for (let i = 0; i < 4; i++) p.circle(x - r * 0.5 + i * r * 0.33, y - 1.6, 1.2, tone(col, 0.3)); };
+  const gourd = (x: number, y: number) => { p.seg(x, y - 10, x, y - 4, INK, 1.4); p.circle(x, y + 1, 3.6, '#e8a43c', INK, 1.5); p.circle(x, y + 7, 5.2, p.radial(x - 1, y + 5, 7, '#ffd88a', '#d8862a'), INK, 1.8); };
+  if (t === 1) {
+    hall(p, { x0: -22, x1: 20, h: 22, d: 22, rise: 16, thatch: true, snow, wall, over: 6 });
+    door(p, -2, 0, 11, 18, '#6aa088'); window_(p, 8, -18, 7, 7); gourd(-18, -22);
+    tray(30, -2, 9, '#9ac060'); tray(40, -8, 8, '#d8a040'); p.seg(24, 0, 24, -22, WOOD.lo, 2.4); p.seg(46, 0, 46, -20, WOOD.lo, 2.4);
+  } else if (t === 2) {
+    hall(p, { x0: -30, x1: 24, h: 27, d: 26, rise: 20, snow, wall, over: 7, stepGable: true });
+    door(p, -4, 0, 13, 20, '#6aa088'); window_(p, 10, -22, 8, 8); window_(p, -26, -22, 8, 8); plaque(p, -4, -32, 18, 8, '药', 7); gourd(-30, -22);
+    for (let i = 0; i < 4; i++) { p.seg(-22 + i * 6, -29, -22 + i * 6, -23, '#5aa045', 1.6); p.circle(-22 + i * 6, -21, 2, ['#d8a040', '#9ac060', '#c85a4a', '#d8a040'][i], INK, 1); }
+    tray(36, -2, 9, '#9ac060'); tray(48, -8, 8, '#c85a4a'); tray(44, -18, 7, '#d8a040'); p.seg(30, 0, 30, -26, WOOD.lo, 2.4); p.seg(54, 0, 54, -22, WOOD.lo, 2.4);
+    p.oval(-40, 0, 5, 2.4, STONE.mid, INK, 1.6); p.path('M-44 0 L-43 -6 H-37 L-36 0 Z', STONE.hi, INK, 1.6);
+  } else {
+    wallBox(p, { x0: -34, x1: 32, h: 28, d: 32, wall });
+    door(p, -2, 0, 16, 23, '#6aa088'); window_(p, 12, -22, 10, 9); window_(p, -28, -22, 10, 9);
+    pent(p, -34, 32, -26, 8, 32, TILE, snow);
+    p.at(0, -34, 1, () => { hall(p, { x0: -24, x1: 22, h: 22, d: 24, rise: 22, snow, wall, over: 9, curve: 5, noShadow: true }); window_(p, -14, -16, 9, 9); window_(p, 5, -16, 9, 9); });
+    plaque(p, -2, -58, 26, 10, '药庐', 8); gourd(-40, -24); gourd(40, -24);
+    for (let k = 0; k < 3; k++) for (let j = 0; j < 5; j++) p.oval(-30 + j * 14, 9 + k * 4, 5.4, 2.4, p.vgrad(5 + k * 4, 6, '#9ad468', '#4f9f45'), INK, 1.2);
+    tray(48, -2, 9, '#9ac060'); tray(60, -8, 8, '#c85a4a'); tray(56, -18, 7, '#d8a040'); p.seg(42, 0, 42, -26, WOOD.lo, 2.4); p.seg(66, 0, 66, -22, WOOD.lo, 2.4);
+  }
+}
+function school(p: Pen, o: BOpts): void {
+  const t = tierOf(o.L), snow = o.season === 3, wall: [string, string] = ['#f4f1ea', '#d2cbbb'];
+  const lattice = (x: number, y: number, w: number, h: number) => { p.rect(x, y, w, h, 1, p.vgrad(y, h, '#f6ecd0', '#d9c89a'), INK, 2); for (let i = 1; i < 4; i++) p.seg(x + (w * i) / 4, y, x + (w * i) / 4, y + h, '#8a6a3a', 1.2); p.seg(x, y + h / 2, x + w, y + h / 2, '#8a6a3a', 1.2); };
+  const gingko = (x: number, y: number, s: number) => { p.rect(x - 2.4 * s, y - 24 * s, 4.8 * s, 25 * s, 2, WOOD.mid, INK, 1.8); const c = o.season === 3 ? '#d8d0b8' : o.season === 2 ? '#f2c040' : '#8ccc5a'; p.circle(x, y - 32 * s, 13 * s, p.radial(x - 4 * s, y - 36 * s, 18 * s, tone(c, 0.3), c, tone(c, -0.25)), INK, 2.2); p.circle(x - 9 * s, y - 26 * s, 8 * s, c, INK, 1.8); p.circle(x + 9 * s, y - 27 * s, 8 * s, c, INK, 1.8); };
+  if (t === 1) {
+    hall(p, { x0: -28, x1: 22, h: 22, d: 24, rise: 16, thatch: true, snow, wall, over: 6 });
+    lattice(-22, -18, 14, 14); door(p, 8, 0, 11, 18); plaque(p, -2, -28, 16, 7, '学', 6.5); gingko(-40, 2, 0.8);
+  } else if (t === 2) {
+    hall(p, { x0: -36, x1: 28, h: 28, d: 28, rise: 21, snow, wall, over: 7, stepGable: true });
+    lattice(-30, -23, 16, 17); lattice(-10, -23, 16, 17); door(p, 14, 0, 12, 21); plaque(p, -4, -35, 22, 9, '学堂', 7);
+    for (const x of [-36, 28]) p.rect(x - 2.6, -28, 5.2, 28, 1, p.hgrad(x - 2.6, 5.2, RED.hi, RED.mid, RED.lo), INK, 1.8);
+    gingko(-50, 3, 0.9); p.seg(40, 0, 40, -22, WOOD.lo, 3); p.seg(34, -22, 46, -22, WOOD.lo, 3); p.path('M36 -22 q4 -8 8 0 Z', GOLD.mid, INK, 1.6);
+  } else {
+    wallBox(p, { x0: -42, x1: 40, h: 30, d: 34, wall });
+    for (const x of [-42, -14, 14, 40]) p.rect(x - 3, -30, 6, 30, 1, p.hgrad(x - 3, 6, RED.hi, RED.mid, RED.lo), INK, 2);
+    lattice(-36, -25, 18, 19); lattice(-10, -25, 18, 19); door(p, 27, 0, 14, 23, CLOTH.blue);
+    pent(p, -42, 40, -30, 9, 34, TILE, snow);
+    p.at(0, -38, 1, () => { hall(p, { x0: -30, x1: 28, h: 22, d: 26, rise: 24, snow, wall, over: 10, curve: 7, stepGable: true, noShadow: true }); lattice(-22, -17, 14, 12); lattice(4, -17, 14, 12); });
+    plaque(p, -2, -66, 28, 11, '学堂', 8); lantern(p, -30, -28, 0.8); lantern(p, 26, -28, 0.8);
+    gingko(-58, 3, 1.1); gingko(58, 3, 0.9);
+    p.rect(-46, 3, 14, 5, 1, '#5a78a8', INK, 1.6); p.rect(-45, -1, 12, 4, 1, '#c8402e', INK, 1.4); p.rect(-44, -5, 10, 4, 1, '#f6ecd0', INK, 1.4);
+  }
+}
+function shed(p: Pen, o: BOpts): void {
+  const t = tierOf(o.L), snow = o.season === 3;
+  const post = (x: number, h: number) => p.rect(x - 2.6, -h, 5.2, h + 2, 1, p.hgrad(x - 2.6, 5.2, WOOD.hi, WOOD.mid, WOOD.lo), INK, 2);
+  const planks = (x: number, y: number, n: number) => { for (let i = 0; i < n; i++) p.rect(x, y - 4 - i * 4, 30, 4, 0.8, p.vgrad(y - 8 - i * 4, 4, '#e0b27a', '#b88a54'), INK, 1.3); };
+  if (t === 1) {
+    for (const x of [-26, 24]) post(x, 28);
+    p.rect(-24, -22, 46, 22, 0, 'rgba(50,30,20,0.35)');
+    p.at(0, -26, 1, () => hall(p, { x0: -34, x1: 32, h: 3, d: 22, rise: 13, thatch: true, over: 8, snow, noShadow: true, wall: [WOOD.hi, WOOD.mid] }));
+    logs(p, -22, 2, 5); p.rect(30, -10, 14, 3, 1, WOOD.mid, INK, 1.8); p.seg(32, -7, 30, 0, WOOD.lo, 2.4); p.seg(42, -7, 44, 0, WOOD.lo, 2.4);
+  } else if (t === 2) {
+    for (const x of [-36, -6, 24, 38]) post(x, 32);
+    p.rect(-34, -26, 70, 26, 0, 'rgba(50,30,20,0.35)');
+    p.at(0, -30, 1, () => hall(p, { x0: -44, x1: 44, h: 3, d: 26, rise: 16, over: 9, snow, noShadow: true, wall: [WOOD.hi, WOOD.mid] }));
+    logs(p, -32, 2, 6); planks(6, 2, 3); p.at(46, 0, 1, () => { p.seg(-6, 0, 0, -12, WOOD.lo, 3); p.seg(6, 0, 0, -12, WOOD.lo, 3); p.rect(-9, -16, 18, 5, 1, WOOD.mid, INK, 1.6); });
+    p.oval(54, 2, 7, 3, WOOD.mid, INK, 1.6); p.seg(51, -4, 58, -10, INK, 3); p.path('M56 -11 l5 3 l-3 4 Z', '#b8bec6', INK, 1.4);
+  } else {
+    for (const x of [-46, -16, 14, 44]) post(x, 36);
+    p.rect(-44, -30, 90, 30, 0, 'rgba(50,30,20,0.38)');
+    p.at(0, -34, 1, () => hall(p, { x0: -54, x1: 52, h: 3, d: 30, rise: 20, over: 10, curve: 5, snow, noShadow: true, wall: [WOOD.hi, WOOD.mid], red: false }));
+    logs(p, -42, 2, 6); planks(-2, 2, 4); planks(32, 2, 3);
+    for (let i = 0; i < 3; i++) p.rect(60 + (i % 2) * 5, -8 - i * 9, 17, 9, 1.4, p.vgrad(-17, 9, STONE.hi, STONE.lo), INK, 1.8);
+    p.seg(70, -34, 70, -52, INK, 5); p.seg(70, -34, 70, -52, WOOD.mid, 2.6); p.seg(58, -50, 84, -50, INK, 4.4); p.seg(58, -50, 84, -50, WOOD.mid, 2.2); p.seg(80, -50, 80, -34, '#4a4038', 1.4); p.rect(76, -34, 8, 5, 1, STONE.mid, INK, 1.4);
+    plaque(p, 0, -46, 22, 9, '工棚', 7); lantern(p, -30, -30, 0.8);
+  }
+}
+function canal(p: Pen, o: BOpts): void {
+  const t = tierOf(o.L), snow = o.season === 3, se = SEASON[o.season];
+  const water = (x0: number, x1: number, y: number, h: number) => { p.rect(x0, y, x1 - x0, h, 3, p.hgrad(x0, x1 - x0, se.water[0], se.water[1], se.water[0]), INK, 2.2); p.seg(x0 + 3, y + 3, x1 - 3, y + 3, 'rgba(255,255,255,0.45)', 1.4); };
+  const edge = (x0: number, x1: number, y: number) => { p.rect(x0, y, x1 - x0, 6, 2, p.vgrad(y, 6, STONE.hi, STONE.lo), INK, 2); for (let x = x0 + 8; x < x1; x += 12) p.seg(x, y, x, y + 6, 'rgba(70,48,42,0.4)', 1.2); };
+  const gate = (x: number, h: number, w: number) => { for (const s of [-1, 1]) p.rect(x + s * w - 3.6, -h, 7.2, h + 6, 1.6, p.hgrad(x + s * w - 3.6, 7.2, STONE.hi, STONE.mid, STONE.lo), INK, 2); p.rect(x - w, -h - 2, w * 2, 5, 1.4, WOOD.mid, INK, 2); p.rect(x - w + 4, -h + 3, w * 2 - 8, h * 0.45, 0, 'rgba(60,40,30,0.55)'); for (let i = 0; i < 4; i++) p.seg(x - w + 6 + i * ((w * 2 - 12) / 3), -h + 3, x - w + 6 + i * ((w * 2 - 12) / 3), -h + 3 + h * 0.45, WOOD.lo, 1.8); };
+  if (t === 1) { edge(-50, 50, -10); water(-50, 50, -4, 8); edge(-50, 50, 4); gate(0, 20, 12); p.rect(-12, -28, 24, 4, 1, WOOD.lo, INK, 1.6); }
+  else if (t === 2) {
+    edge(-56, 56, -12); water(-56, 56, -6, 10); edge(-56, 56, 5); gate(-6, 24, 14);
+    p.at(30, -2, 1, () => { p.rect(-14, -30, 28, 30, 1, p.vgrad(-30, 30, WALL.hi, WALL.lo), INK, 2.4); p.at(0, -30, 1, () => hall(p, { x0: -16, x1: 16, h: 3, d: 18, rise: 11, snow, over: 5, noShadow: true })); door(p, 0, 0, 9, 14); });
+    p.poly([-40, -12, -24, -12, -24, -22, -40, -22], WOOD.mid, INK, 1.6);
+  } else {
+    edge(-62, 62, -14); water(-62, 62, -8, 12); edge(-62, 62, 6); gate(-14, 28, 16);
+    p.at(34, -2, 1, () => { wallBox(p, { x0: -20, x1: 20, h: 28, d: 26, noShadow: true }); door(p, 0, 0, 12, 18); window_(p, 8, -22, 8, 7); pent(p, -20, 20, -26, 7, 26, TILE, snow); p.at(0, -34, 1, () => hall(p, { x0: -14, x1: 14, h: 14, d: 18, rise: 16, snow, over: 7, curve: 4, noShadow: true })); });
+    for (const x of [-54, 56]) { p.rect(x - 2, -26, 4, 30, 1, WOOD.mid, INK, 1.8); lantern(p, x, -26, 0.85); }
+    p.seg(-60, 14, 60, 14, 'rgba(255,255,255,0.0)', 0);
+  }
+}
+function weir(p: Pen, o: BOpts): void {
+  const t = tierOf(o.L), snow = o.season === 3, se = SEASON[o.season];
+  const wall = (x0: number, x1: number, h: number) => { p.poly([x1, 2, x1 + 12, -4, x1 + 12, -h - 4, x1, -h + 2], p.vgrad(-h, h, STONE.mid, STONE.lo), INK, 2.4); p.rect(x0, -h + 2, x1 - x0, h, 2, p.vgrad(-h, h, STONE.hi, STONE.mid, STONE.lo), INK, 2.6); for (let y = -h + 8; y < 0; y += 8) p.seg(x0, y, x1, y, 'rgba(70,48,42,0.35)', 1.2); for (let r = 0; r * 8 < h; r++) for (let x = x0 + 6 + (r % 2) * 7; x < x1; x += 14) p.seg(x, -h + 2 + r * 8, x, -h + 10 + r * 8, 'rgba(70,48,42,0.35)', 1.1); p.path(`M${x0 - 2} ${-h + 2} H${x1 + 14} L${x1 + 12} ${-h - 4} H${x0 + 8} Z`, p.vgrad(-h - 4, 6, '#9bd062', '#6aa94c'), INK, 2); };
+  const spill = (x: number, w: number, h: number) => { p.rect(x - w / 2, -h + 4, w, h - 2, 1, p.vgrad(-h, h, se.water[0], se.water[1]), INK, 1.8); for (let i = 0; i < 4; i++) p.seg(x - w / 2 + 4 + i * (w - 8) / 3, -h + 6, x - w / 2 + 4 + i * (w - 8) / 3, -2, 'rgba(255,255,255,0.55)', 1.4); p.oval(x, 3, w * 0.7, 4, 'rgba(255,255,255,0.7)', INK, 1.2); };
+  if (t === 1) { wall(-50, -12, 18); wall(12, 50, 18); spill(0, 24, 18); for (const x of [-6, 6]) p.rect(x - 1.6, -28, 3.2, 10, 1, WOOD.mid, INK, 1.4); p.seg(-6, -26, 6, -26, WOOD.mid, 2); }
+  else if (t === 2) { wall(-58, -14, 24); wall(14, 58, 24); spill(0, 28, 24); for (const x of [-8, 8]) p.rect(x - 2, -36, 4, 14, 1, WOOD.mid, INK, 1.6); p.seg(-8, -33, 8, -33, WOOD.mid, 2.4); p.circle(0, -38, 5, WOOD.hi, INK, 1.8); for (let i = 0; i < 6; i++) p.seg(0, -38, Math.cos(i * 1.05) * 5, -38 + Math.sin(i * 1.05) * 5, INK, 1.2); bush(p, -62, 2, 0.9, o.season); }
+  else {
+    wall(-66, -16, 28); wall(16, 66, 28); spill(0, 32, 28);
+    p.at(-42, -30, 1, () => { for (const x of [-9, 9]) p.rect(x - 2.4, -20, 4.8, 20, 1, p.hgrad(x - 2.4, 4.8, RED.hi, RED.mid, RED.lo), INK, 1.8); hall(p, { x0: -14, x1: 14, h: 3, d: 16, rise: 12, snow, over: 6, curve: 4, red: true, noShadow: true }); p.rect(-9, -17, 18, 4, 1, WOOD.mid, INK, 1.4); });
+    p.at(44, -30, 1, () => { for (const x of [-7, 7]) p.rect(x - 2, -16, 4, 16, 1, WOOD.mid, INK, 1.6); hall(p, { x0: -11, x1: 11, h: 3, d: 14, rise: 10, snow, over: 5, noShadow: true }); lantern(p, 0, -22, 0.8); });
+    for (const x of [-8, 8]) p.rect(x - 2, -40, 4, 18, 1, WOOD.mid, INK, 1.6); p.seg(-8, -36, 8, -36, WOOD.mid, 2.4);
+  }
 }
 
 // 尚未单独绘制的建筑：先用住宅/厅堂的通用造型占位（第二步补齐）

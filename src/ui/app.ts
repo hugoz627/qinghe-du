@@ -55,6 +55,8 @@ export class App {
   // 各界面的临时状态
   sel = { plot: -1, tile: -1, farmAll: false, marketTab: 0, questTab: 0, resident: '' as string };
   titleMsg = '';
+  /** 固定开局种子（测试用：网页地址带 ?seed=N）。不设则按时间取种子。 */
+  fixedSeed: number | undefined = undefined;
   /** 田里的飞行特效（收获飞入仓库）。由农田界面绘制。 */
   flies: import('./gfx/farmscape').Fly[] = [];
   barn: { x: number; y: number } | null = null; farmSB = 120; farmTop = 62;
@@ -111,7 +113,7 @@ export class App {
     const now = this.plat.now();
     let s: Session | null = null;
     if (!fresh) s = Session.load(mode, this.plat.storage, now);
-    if (!s) s = Session.create(mode, this.plat.storage, now);
+    if (!s) s = Session.create(mode, this.plat.storage, now, this.fixedSeed);
     this.session = s;
     this.scene = 'game'; this.tab = 'farm'; this.story = null; this.popups = [];
     this.sel.plot = -1; this.sel.tile = -1;

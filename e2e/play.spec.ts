@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   (page as unknown as { _errors: string[] })._errors = errors;
-  await page.goto('/');
+  await page.goto('/?seed=20240101');   // 固定种子：天气序列固定，用例不再随机偶发失败
 });
 test.afterEach(async ({ page }) => {
   expect((page as unknown as { _errors: string[] })._errors).toEqual([]);
