@@ -45,10 +45,19 @@ npx vite preview          # 打开提示的地址；手机竖屏优先，电脑�
 - 农历换算不依赖 `Intl`：`scripts/gen-lunar-table.mjs` 用天文算法生成 1990–2100 年的速查表，测试对照已公布的春节日期（2020–2036）。
 - 微信端在 Node 里用模拟的 `wx` 做了冒烟测试，**没有**在真实的微信开发者工具或真机上验证，详见 [docs/wechat.md](docs/wechat.md)。
 
-## 截图（手机竖屏 390×844，网页版）
+## 截图（手机竖屏 390×844，网页版；`node scripts/docs-shots.mjs` 从真实游戏里生成）
 
-| 标题 | 农田 | 小镇 | 春节 |
+| 标题 | 农田 | 小镇 | 春节雪夜 |
 |---|---|---|---|
 | ![](docs/screenshots/01-title.png) | ![](docs/screenshots/03-farm.png) | ![](docs/screenshots/04b-town.png) | ![](docs/screenshots/09-town-spring.png) |
 
+| 居民 | 集市 | 春联小测 | 端午 |
+|---|---|---|---|
+| ![](docs/screenshots/05-people.png) | ![](docs/screenshots/11-market.png) | ![](docs/screenshots/08-couplet-quiz.png) | ![](docs/screenshots/15-fest-duanwu.png) |
+
+电脑宽屏（1280×800）：
+
+![](docs/screenshots/10-desktop.png)
+
+画风规范见 [docs/art.md](docs/art.md)。
 更多见 [docs/screenshots](docs/screenshots)。

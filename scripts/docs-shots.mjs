@@ -1,0 +1,104 @@
+// 生成 docs/screenshots：从真实游戏里截图。用法：node scripts/docs-shots.mjs [url] [outdir]
+// 先 `npm run build:web && npx vite preview --port 4180` 或 `npm run dev`。
+import { chromium } from '@playwright/test';
+import fs from 'node:fs';
+const [base = 'http://127.0.0.1:4180/', out = 'docs/screenshots'] = process.argv.slice(2);
+fs.mkdirSync(out, { recursive: true });
+const browser = await chromium.launch();
+const shot = async (page, name) => { await page.screenshot({ path: `${out}/${name}.png` }); console.log('shot', name); };
+async function open(w, h, dsf, q = '?seed=20240101') {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dsf, hasTouch: w < 900, isMobile: w < 900 });
+  const page = await ctx.newPage(); page.on('pageerror', (e) => console.log('pageerror', e.message));
+  await page.goto(base + q); await page.waitForTimeout(700); return { ctx, page };
+}
+const find = (page, key) => page.evaluate((k) => window.__qinghe.buttons().find((x) => x.id === k || x.label === k) ?? null, key);
+const click = async (page, key, scroll = false) => {
+  for (let i = 0; i < 30; i++) {
+    const b = await find(page, key);
+    if (b) { await page.mouse.click(b.cx, b.cy); await page.waitForTimeout(160); return; }
+    if (scroll) { await page.mouse.move(195, 420); await page.mouse.wheel(0, 260); }
+    await page.waitForTimeout(80);
+  }
+  throw new Error('no button ' + key);
+};
+const skipIntro = async (page) => { for (let i = 0; i < 6 && (await find(page, 'story:next')); i++) await click(page, 'story:next'); if (await find(page, 'choice:go')) await click(page, 'choice:go'); };
+/** 铺一个像样的小镇：14 种建筑（含 5 级）、居民、三种作物各四阶段 */
+async function furnish(page, o = {}) {
+  await page.evaluate((o) => {
+    const app = window.__qinghe.app, st = app.session.state;
+    app.story = null; st.chapterStage = 'play'; st.chapter = 4; st.events.pending.length = 0;
+    st.day = o.day ?? 30; st.dayClock = 0; st.weather = 'sunny';
+    st.coin = 1860; st.items.wood = 120; st.items.stone = 64; st.pop = 31; st.morale = 78;
+    st.buildings.fill(null);
+    const put = (i, id, L) => { st.buildings[i] = { id, level: L, recipe: 0, progress: 0 }; };
+    put(0, 'house', 5); put(2, 'dock', 5); put(4, 'market', 3); put(6, 'granary', 3); put(8, 'mill', 5); put(5, 'house', 1); put(9, 'temple', 1);
+    put(11, 'house', 3); put(13, 'temple', 3); put(12, 'brewery', 3); put(10, 'market', 1); put(16, 'teahouse', 3); put(17, 'granary', 5);
+    put(15, 'dock', 1); put(19, 'school', 3); put(21, 'market', 5); put(1, 'loom', 3); put(3, 'apothecary', 3); put(7, 'shed', 3); put(14, 'brewery', 1);
+    for (const r of Object.keys(st.residents)) { st.residents[r].present = true; st.residents[r].post = null; }
+    st.residents.tianbo.post = 'farm'; st.residents.hantie.post = 'dock'; st.residents.qin.post = 'market'; st.residents.liu.post = 'mill';
+    const days = { su: 7, cai: 4, gua: 8 }, rows = ['su', 'cai', 'gua'], fr = [0.12, 0.42, 0.8, 1];
+    st.plots.forEach((p, i) => { const col = i % 6, row = Math.floor(i / 6); p.cleared = row < 4 || col < 3; p.fert = 30 + ((i * 17) % 60); p.wet = i % 3 !== 1; p.crop = null; p.growth = 0;
+      if (row < 3 && col < 4) { const id = rows[row]; p.crop = id; p.growth = Math.round(days[id] * fr[col] * 100) / 100; p.wet = col !== 2; } });
+    app.tab = o.tab ?? 'town'; app.buildMode = false; app.sel.tile = -1; app.decorForce = o.decor; app.touch();
+  }, o);
+  await page.waitForTimeout(800);
+}
+
+// 手机竖屏
+{
+  const { ctx, page } = await open(390, 844, 2);
+  await page.waitForTimeout(500); await shot(page, '01-title');
+  await click(page, 'title:new-formal'); await page.waitForTimeout(500); await shot(page, '02-story');
+  await skipIntro(page);
+  await furnish(page, { tab: 'farm' }); await shot(page, '03-farm');
+  await furnish(page, { tab: 'town' }); await shot(page, '04b-town');
+  await page.evaluate(() => { const a = window.__qinghe.app; a.buildMode = true; }); await page.waitForTimeout(400); await click(page, 'tile:20'); await page.waitForTimeout(500); await shot(page, '04-build');
+  await page.evaluate(() => { window.__qinghe.app.popups = []; window.__qinghe.app.buildMode = false; });
+  await furnish(page, { tab: 'people' }); await shot(page, '05-people');
+  await furnish(page, { tab: 'market' }); await shot(page, '11-market');
+  await furnish(page, { tab: 'quest' }); await shot(page, '06-quest');
+  await furnish(page, { tab: 'more' }); await shot(page, '12-more');
+  await furnish(page, { tab: 'people' }); await click(page, 'res:tianbo'); await page.waitForTimeout(400); await shot(page, '13-resident-popup');
+  await page.evaluate(() => { window.__qinghe.app.popups = []; });
+  for (const [name, day] of [['spring', 6], ['summer', 30], ['autumn', 54], ['winter', 78]]) { await furnish(page, { tab: 'town', day }); await shot(page, `14-season-${name}`); }
+  for (const [name, day, d] of [['qingming', 8, 'qingming'], ['duanwu', 36, 'duanwu'], ['zhongqiu', 60, 'zhongqiu']]) { await furnish(page, { tab: 'town', day, decor: d }); await shot(page, `15-fest-${name}`); }
+  await ctx.close();
+}
+// 春节（体验模式，走真实流程）
+{
+  const { ctx, page } = await open(390, 844, 2);
+  await click(page, 'title:new-trial'); await skipIntro(page);
+  await furnish(page, { tab: 'more' });
+  await click(page, 'more:trial'); await click(page, 'trial:fest:spring', true); await click(page, 'trial:stage:chunlian', true); await click(page, 'popup:close0');
+  await furnish(page, { tab: 'town', day: 90, decor: undefined });
+  await page.evaluate(() => { window.__qinghe.app.decorForce = 'spring'; }); await page.waitForTimeout(900); await shot(page, '09-town-spring');
+  await page.evaluate(() => { window.__qinghe.app.tab = 'farm'; }); await page.waitForTimeout(700); await shot(page, '16-farm-spring');
+  await page.evaluate(() => { window.__qinghe.app.tab = 'quest'; window.__qinghe.app.sel.questTab = 1; window.__qinghe.app.decorForce = undefined; }); await page.waitForTimeout(500); await shot(page, '07-spring-festival');
+  await click(page, 'stage:spring:chunlian', true); await page.waitForTimeout(500); await shot(page, '08-couplet-quiz');
+  await ctx.close();
+}
+// 电脑宽屏
+{
+  const { ctx, page } = await open(1280, 800, 1);
+  await click(page, 'title:new-formal'); await skipIntro(page);
+  await page.waitForTimeout(300);
+  await ctx.close();
+  const w = await open(1280, 800, 1);
+  await w.page.waitForTimeout(600); await shot(w.page, '17-title-desktop');
+  await click(w.page, 'title:new-formal'); await skipIntro(w.page);
+  await furnish(w.page, { tab: 'town' }); await shot(w.page, '10-desktop');
+  await furnish(w.page, { tab: 'farm' }); await shot(w.page, '18-farm-desktop');
+  await furnish(w.page, { tab: 'people' }); await shot(w.page, '19-people-desktop');
+  await furnish(w.page, { tab: 'town', day: 90, decor: 'spring' }); await w.page.waitForTimeout(600); await shot(w.page, '20-spring-desktop');
+  await w.ctx.close();
+}
+// 画廊：建筑、人物
+{
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 1.5 });
+  const page = await ctx.newPage();
+  for (const [name, q] of [['21-buildings-a', 'gallery=buildings&ids=house,granary,dock,market,mill,temple'], ['22-buildings-b', 'gallery=buildings&ids=brewery,loom,teahouse,apothecary,school,shed'], ['23-buildings-c', 'gallery=buildings&ids=canal,weir'], ['24-people', 'gallery=people']]) {
+    await page.goto(base + '?' + q); await page.waitForTimeout(1000); await shot(page, name);
+  }
+  await ctx.close();
+}
+await browser.close();
