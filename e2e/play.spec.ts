@@ -14,6 +14,8 @@ test.afterEach(async ({ page }) => {
 test('正式局：开荒、播种、浇水、收获、建造', async ({ page }) => {
   await click(page, 'title:new-formal');
   await skipIntro(page);
+  // 暂停真实时间的推进（日子只由 advance 推进），免得随机事件的弹窗在测试中途冒出来
+  await page.evaluate(() => { (window as unknown as { __qinghe: { app: { paused: boolean } } }).__qinghe.app.paused = true; });
   let st = await state(page);
   expect(st.mode).toBe('formal');
   expect(await has(page, '体验模式')).toBe(false);
@@ -118,7 +120,8 @@ test('春节：体验模式可开启并逐日跳转，小玩法可完成且奖�
   expect(Object.keys(st.festival.done).some((k) => k.endsWith(':chunlian'))).toBe(true);
   // 同年不能再做：该阶段显示为已完成，没有"去做"按钮
   expect(await has(page, 'stage:spring:chunlian')).toBe(false);
-  // 逐日前进
+  // 逐日前进（先关掉可能还开着的结算弹窗）
+  for (let i = 0; i < 3; i++) { if (await has(page, 'play:done')) await click(page, 'play:done'); else if (await has(page, 'info:ok')) await click(page, 'info:ok'); else if (await has(page, 'popup:close0')) await click(page, 'popup:close0'); }
   await click(page, 'tab:more'); await click(page, 'more:trial');
   await clickScroll(page, 'trial:day+');
   await click(page, 'popup:close0');

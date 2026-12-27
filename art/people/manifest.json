@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "people": {
+    "ashi": {
+      "full": "ashi/full.png",
+      "bust": "ashi/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ]
+    },
+    "liu": {
+      "full": "liu/full.png",
+      "bust": "liu/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ]
+    },
+    "lugui": {
+      "full": "lugui/full.png",
+      "bust": "lugui/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ]
+    },
+    "qin": {
+      "full": "qin/full.png",
+      "bust": "qin/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ]
+    },
+    "tianbo": {
+      "full": "tianbo/full.png",
+      "bust": "tianbo/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ]
+    },
+    "hantie": {
+      "full": "hantie/full.png",
+      "bust": "hantie/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ]
+    },
+    "guanshi": {
+      "full": "guanshi/full.png",
+      "bust": "guanshi/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ]
+    },
+    "shen": {
+      "full": "shen/full.png",
+      "bust": "shen/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ]
+    }
+  }
+}

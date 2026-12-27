@@ -7,6 +7,8 @@ interface WxInnerAudio { src: string; loop: boolean; volume: number; play(): voi
 interface WxFs { writeFile(o: { filePath: string; data: ArrayBuffer | string; encoding?: string; success?: () => void; fail?: (e: unknown) => void }): void }
 interface WxApi {
   createCanvas(): HTMLCanvasElement;
+  createImage(): { src: string; width: number; height: number; onload: () => void; onerror: (e?: unknown) => void };
+  loadSubpackage?(o: { name: string; success?: () => void; fail?: (e: unknown) => void }): unknown;
   getWindowInfo?(): { windowWidth: number; windowHeight: number; pixelRatio: number; safeArea?: { top: number; bottom: number; left: number; right: number; height: number }; statusBarHeight?: number };
   getSystemInfoSync(): { windowWidth: number; windowHeight: number; pixelRatio: number; safeArea?: { top: number; bottom: number }; statusBarHeight?: number };
   getMenuButtonBoundingClientRect?(): { top: number; bottom: number; left: number; right: number; width: number; height: number };

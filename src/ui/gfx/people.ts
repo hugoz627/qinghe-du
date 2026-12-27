@@ -4,6 +4,7 @@
 import { INK, Pen, tone, tracePath } from './pen';
 import { GOLD, RED, WOOD } from './palette';
 import { blit, sprite } from './cache';
+import { bustPath, drawArt, fullPath, getImage, hasMap, mapFrames } from './portraits';
 
 export type Pose = 'idle' | 'walk' | 'work' | 'rest';
 export type Expr = 'calm' | 'smile' | 'stern' | 'sad' | 'kind' | 'sly' | 'bright' | 'joy';
@@ -58,7 +59,7 @@ export const LOOKS: Record<string, Look> = {
     brow: 2.8, browTilt: 0.12, nose: 1.2, mouthW: 3.6, hairStyle: 'futou', garb: 'long', prop: 'scroll', bg: ['#d6ece6', '#9cccc2'] },
 };
 
-export interface FigOpts { pose: Pose; t: number; dir: number; expr?: Expr; prop?: boolean; seed?: number; blink?: boolean }
+export interface FigOpts { pose: Pose; t: number; dir: number; expr?: Expr; prop?: boolean; seed?: number; blink?: boolean; /** -1..1：朝向的连续值，用于转身（绝对值小于 1 时人被横向压扁）；不给则按 dir */ facing?: number }
 const clampN = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 let figPx = 2;
@@ -70,18 +71,47 @@ const TAU = Math.PI * 2;
 export function drawFigure(p: Pen, id: string, x: number, y: number, h: number, o: FigOpts): void {
   const look = LOOKS[id] ?? LOOKS.tianbo;
   const s = h / 100;
-  const px = clampN(1.4 + s * 1.3, 1.5, 3.2);
-  const U = px / s / 3;
-  p.shadow(x, y + 1, h * 0.27 * (0.8 + look.sw / 40), 0.3);
   const expr = o.expr && o.expr !== 'calm' ? o.expr : DEFAULT_EXPR[id] ?? 'calm';
-  const walk = o.pose === 'walk', work = o.pose === 'work';
-  const N = walk ? 10 : work ? 12 : 1, rate = walk ? 8.5 : work ? 5.2 : 1.5;
-  const phase = (((o.t * rate + (o.seed ?? 0)) % TAU) + TAU) % TAU;
-  const f = N === 1 ? 0 : Math.floor((phase / TAU) * N) % N;
-  const blink = N === 1 && ((o.t * 0.8 + (o.seed ?? 0) * 0.37) % 4.2) > 4.08;
-  const key = `fig:${id}:${o.pose}:${expr}:${o.dir < 0 ? 'L' : 'R'}:${f}:${blink ? 1 : 0}:${o.prop === false ? 0 : 1}:${Math.round(h)}`;
-  const spr = sprite(key, 100, 150, 50, 138, figPx * s, (pp) => body(pp, look, { pose: o.pose, t: ((f / N) * TAU) / rate, seed: 0, dir: o.dir, expr, prop: o.prop, blink }, U, false));
-  blit(p.c, spr, x, y, s);
+  const facing = o.facing ?? o.dir, dir = facing < 0 ? -1 : 1, squash = o.facing === undefined ? 1 : Math.max(0.05, Math.min(1, Math.abs(o.facing)));
+  const c = p.c;
+  if (squash < 1) { c.save(); c.translate(x, 0); c.scale(squash, 1); c.translate(-x, 0); }
+  p.shadow(x, y + 1, h * 0.27 * (0.8 + look.sw / 40), 0.3);
+  if (!drawFigureArt(p, id, x, y, h, { ...o, dir, expr })) {
+    const px = clampN(1.4 + s * 1.3, 1.5, 3.2);
+    const U = px / s / 3;
+    const walk = o.pose === 'walk', work = o.pose === 'work';
+    const N = walk ? 10 : work ? 12 : 1, rate = walk ? 8.5 : work ? 5.2 : 1.5;
+    const phase = (((o.t * rate + (o.seed ?? 0)) % TAU) + TAU) % TAU;
+    const f = N === 1 ? 0 : Math.floor((phase / TAU) * N) % N;
+    const blink = N === 1 && ((o.t * 0.8 + (o.seed ?? 0) * 0.37) % 4.2) > 4.08;
+    const key = `fig:${id}:${o.pose}:${expr}:${dir < 0 ? 'L' : 'R'}:${f}:${blink ? 1 : 0}:${o.prop === false ? 0 : 1}:${Math.round(h)}`;
+    const spr = sprite(key, 100, 150, 50, 138, figPx * s, (pp) => body(pp, look, { pose: o.pose, t: ((f / N) * TAU) / rate, seed: 0, dir, expr, prop: o.prop, blink }, U, false));
+    blit(c, spr, x, y, s);
+  }
+  if (squash < 1) c.restore();
+}
+/** 用插画画人：大尺寸用全身立绘（轻微呼吸），小尺寸用地图小人的帧（走路起伏、干活摆动）。没有图返回 false。 */
+function drawFigureArt(p: Pen, id: string, x: number, y: number, h: number, o: FigOpts & { expr: Expr; dir: number }): boolean {
+  const flip = o.dir < 0, t = o.t, seed = o.seed ?? 0;
+  if (h >= 110) {
+    const fp = fullPath(id, o.expr);
+    if (getImage(fp)) { const br = Math.sin(t * 1.6 + seed); return drawArt(p, id, fp, x, y, h, figPx, { flip, sy: 1 + 0.01 * br, sx: 1 - 0.005 * br }); }
+  }
+  const pose = o.pose;
+  // 地图小人：有专门的动作帧就用；还没有时，用全身立绘缩小凑数（走路有起伏、干活有摆动，转身照常）
+  const fpath = fullPath(id, o.expr);
+  const frames = hasMap(id) ? mapFrames(id, pose) : fpath ? [fpath] : undefined;
+  if (!frames) return false;
+  if (!hasMap(id) && !getImage(fpath)) return false;
+  const rate = pose === 'walk' ? 8.5 : pose === 'work' ? 5.2 : 1.5;
+  const ph = t * rate + seed, c1 = Math.cos(ph), s1 = Math.sin(ph);
+  const N = frames.length, idx = N === 1 ? 0 : Math.floor((((ph % TAU) + TAU) % TAU) / TAU * N) % N;
+  const dir = flip ? -1 : 1;
+  let dy = 0, rot = 0, sx = 1, sy = 1;
+  if (pose === 'walk') { dy = -Math.abs(s1) * h * 0.045; rot = s1 * 0.04 * dir; sy = 1 + 0.03 * c1 * c1 - 0.012; sx = 1 - 0.015 * c1 * c1; }
+  else if (pose === 'work') { if (N === 1) { rot = s1 * 0.075 * dir; sy = 1 - 0.03 * Math.max(0, s1); dy = 0; } else { dy = -Math.abs(s1) * h * 0.012; } }
+  else { const br = Math.sin(t * 1.6 + seed); sy = 1 + 0.012 * br; sx = 1 - 0.006 * br; }
+  return drawArt(p, id, frames[idx], x, y + dy, h, figPx, { flip, rot, sx, sy });
 }
 /** 胸像：在 (x,y,size,size) 的方块里构图，底边对齐方块底边；帽、髻可以探出上沿（见 drawPortraitCard）。双手在胸前拿着东西。 */
 export function drawPortrait(p: Pen, id: string, x: number, y: number, size: number, expr: Expr = DEFAULT_EXPR[id] ?? 'calm', t = 0, still = false): void {
@@ -97,11 +127,12 @@ export function drawPortrait(p: Pen, id: string, x: number, y: number, size: num
 /** 头像卡（缓存成图；不眨眼，列表里 7 张同时画也不费力）。 */
 export function drawPortraitCard(p: Pen, id: string, x: number, y: number, size: number, expr: Expr = DEFAULT_EXPR[id] ?? 'calm', t = 0): void {
   const m = size * 0.2;
-  const spr = sprite(`card:${id}:${expr}:${Math.round(size)}`, size + m * 2, size * 1.5, m, size * 0.4, figPx, (pp) => portraitCardRaw(pp, id, 0, 0, size, expr, 0.0));
+  const bp = bustPath(id, expr), art = getImage(bp) ? bp : undefined;
+  const spr = sprite(`card:${id}:${expr}:${Math.round(size)}:${art ?? ''}`, size + m * 2, size * 1.5, m, size * 0.4, figPx, (pp) => portraitCardRaw(pp, id, 0, 0, size, expr, 0.0, INK, art));
   blit(p.c, spr, x, y);
   void t;
 }
-function portraitCardRaw(p: Pen, id: string, x: number, y: number, size: number, expr: Expr, t: number, ring = INK): void {
+function portraitCardRaw(p: Pen, id: string, x: number, y: number, size: number, expr: Expr, t: number, ring = INK, art?: string): void {
   const look = LOOKS[id] ?? LOOKS.tianbo;
   const c = p.c, r = size * 0.16;
   p.rect(x, y, size, size, r, p.vgrad(y, size, look.bg[0], look.bg[1]), ring, 2.4);
@@ -111,7 +142,9 @@ function portraitCardRaw(p: Pen, id: string, x: number, y: number, size: number,
   c.rect(x - size * 0.12, y - size * 0.34, size * 1.24, size * 0.34 + size * 0.5);
   c.moveTo(x, y + size * 0.5); c.lineTo(x, y + size - r); c.arcTo(x, y + size, x + r, y + size, r); c.lineTo(x + size - r, y + size); c.arcTo(x + size, y + size, x + size, y + size - r, r); c.lineTo(x + size, y + size * 0.5); c.closePath();
   c.clip();
-  drawPortrait(p, id, x, y, size, expr, t, true);
+  const bi = art ? getImage(art) : null;
+  if (bi) { const ih = Math.min(size * 1.2, size * 1.06 * bi.height / bi.width); drawArt(p, id, art, x + size / 2, y + size, ih, figPx, { foot: [0.5, 1], flip: false }); }
+  else drawPortrait(p, id, x, y, size, expr, t, true);
   c.restore();
   p.rect(x, y, size, size, r, undefined, ring, 2.4);
 }

@@ -24,6 +24,7 @@ import { drawBackdrop, skyGradient, weatherFx } from './gfx/ambient';
 import { blit, sprite } from './gfx/cache';
 import { drawFarmLive, drawWideBg } from './gfx/farmscape';
 import { Pen } from './gfx/pen';
+import { FolkSim } from './scenes/folk';
 import { setFigurePx } from './gfx/people';
 
 /** 逻辑宽度。手机竖屏固定 390；电脑宽屏时随窗口变宽（界面按宽屏布局），旧界面仍画在 COL 宽的中间栏里。 */
@@ -61,6 +62,10 @@ export class App {
   // 各界面的临时状态
   sel = { plot: -1, tile: -1, farmAll: false, marketTab: 0, questTab: 0, resident: '' as string };
   titleMsg = '';
+  /** 上一帧到这一帧的秒数 */
+  dt = 0;
+  /** 小镇居民的活动模拟（界面层状态，不进存档） */
+  folk = new FolkSim();
   /** 固定开局种子（测试用：网页地址带 ?seed=N）。不设则按时间取种子。 */
   fixedSeed: number | undefined = undefined;
   /** 田里的飞行特效（收获飞入仓库）。由农田界面绘制。 */
@@ -195,7 +200,7 @@ export class App {
     if (ambient && this.lastFrame && tMs - this.lastFrame < 29 && !this.ui.taps.length && !this.ui.pointer.down) return;
     const dt = this.lastFrame ? Math.min(0.25, (tMs - this.lastFrame) / 1000) : 0;
     this.lastFrame = tMs;
-    this.t += dt;
+    this.t += dt; this.dt = dt;
     if (this.wantTitle) this.doTitle();
     const ctx = this.plat.ctx;
     const ui = this.ui;

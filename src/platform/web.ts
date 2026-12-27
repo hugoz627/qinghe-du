@@ -1,6 +1,7 @@
 import { renderBgm, renderSfx, SAMPLE_RATE, type BgmId, type SfxId } from '../audio/synth';
 import type { KV } from '../core/session';
 import { setCanvasFactory } from '../ui/gfx/cache';
+import { setImageLoader } from '../ui/gfx/portraits';
 import type { AudioOut, BgmName, Clip, Platform, PointerEvt, ScreenInfo, SfxName } from './types';
 
 class WebStorage implements KV {
@@ -96,6 +97,8 @@ class WebClip implements Clip {
 export function createWebPlatform(canvas: HTMLCanvasElement): Platform {
   const ctx = canvas.getContext('2d')!;
   setCanvasFactory((w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
+  const loadImage = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('图片加载失败')); im.src = src; });
+  setImageLoader(loadImage);
   const probe = document.createElement('div');
   probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
   document.body.appendChild(probe);
@@ -141,6 +144,7 @@ export function createWebPlatform(canvas: HTMLCanvasElement): Platform {
     promptText: (title, initial) => Promise.resolve(window.prompt(title, initial)),
     onPointer: (cb) => { pointerCbs.push(cb); },
     onVisibility: (cb) => { vis.push(cb); },
+    loadImage,
     requestFrame: (cb) => { requestAnimationFrame(cb); },
   };
   return plat;

@@ -1,6 +1,7 @@
 import { renderBgm, renderSfx, toWav, type BgmId, type SfxId } from '../audio/synth';
 import type { KV } from '../core/session';
 import { setCanvasFactory } from '../ui/gfx/cache';
+import { setImageLoader } from '../ui/gfx/portraits';
 import type { AudioOut, BgmName, Clip, Platform, PointerEvt, ScreenInfo, SfxName } from './types';
 
 class WxStorage implements KV {
@@ -77,6 +78,8 @@ export function createWechatPlatform(): Platform {
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
   // 离屏缓存用的画布：微信里每次 wx.createCanvas() 都是一张离屏画布
   setCanvasFactory((w, h) => { const c = wx.createCanvas(); c.width = w; c.height = h; return c as unknown as HTMLCanvasElement; });
+  const loadImage = (src: string) => new Promise<CanvasImageSource & { width: number; height: number }>((res, rej) => { const im = wx.createImage(); im.onload = () => res(im as unknown as HTMLImageElement); im.onerror = () => rej(new Error('图片加载失败')); im.src = src; });
+  setImageLoader(loadImage);
   const info = () => (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync());
   const cbs: ((e: PointerEvt) => void)[] = [];
   const emit = (e: PointerEvt) => cbs.forEach((cb) => cb(e));
@@ -103,6 +106,7 @@ export function createWechatPlatform(): Platform {
     storage: new WxStorage(),
     audio: new WxAudio(),
     clipboard: new WxClip(),
+    loadImage,
     onPointer: (cb) => { cbs.push(cb); },
     onVisibility: (cb) => { vis.push(cb); },
     requestFrame: (cb) => { requestAnimationFrame(cb); },

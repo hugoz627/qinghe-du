@@ -1,6 +1,6 @@
 // 渡口小镇地图：一张连贯的画，而不是格子。规则上仍是 5×6 个地块，建造状态才显示可建位置。
 import { TOWN_COLS, TOWN_ROWS } from '../../core/data/buildings';
-import { INK, Pen, rng, tone } from './pen';
+import { INK, Pen, rng, tone, rgba as rgbaOf } from './pen';
 import { SEASON, pal } from './palette';
 import { bamboo, bridge, roadSet, type RoadDef, cloud, fenceRun, flowers, grassTuft, hills, lampPost, mist, ripple, river, rock, sky, tree, well, type Env, reeds } from './landscape';
 
@@ -59,6 +59,8 @@ export function drawTownBg(p: Pen, W: number, H: number, e: Env, PX = 76, gridW 
   const gTop = 92;
   p.rect(0, gTop, W, H - gTop, 0, p.vgrad(gTop, H - gTop, se.grass[0], se.grass[1], se.grass[2]));
   p.seg(0, gTop, W, gTop, INK, 3);
+  // 水彩的晕染：地面上一团团深浅不一的淡色，边缘柔和
+  { const rb = rng(500 + e.season); for (let i = 0; i < Math.round(W / 9); i++) { const x = rb() * W, y = gTop + 10 + rb() * (H - gTop - 20), rr = 24 + rb() * 54, t = rb(); p.oval(x, y, rr, rr * (0.45 + rb() * 0.3), t < 0.5 ? rgbaOf(se.grass[2], 0.16) : t < 0.8 ? rgbaOf(se.grass[0], 0.2) : rgbaOf(se.path, 0.12)); } }
   for (let i = 0; i < Math.round(W / 14); i++) { const x = r() * W, y = gTop + 8 + r() * (H - gTop - 20); p.oval(x, y, 16 + r() * 22, 5 + r() * 5, 'rgba(255,255,255,0.10)'); }
   // 港湾：从江面向下凹进，在码头（第 3 列）处
   const dockX = gx0 + 2 * PX + PX / 2;

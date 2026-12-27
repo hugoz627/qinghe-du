@@ -1,16 +1,17 @@
 // 离屏缓存：静态内容画一次，之后只做 drawImage。动画部分（炊烟、水车、旗）另外叠加。
-import { Pen } from './pen';
+import { Pen, STYLE } from './pen';
 
 export type MakeCanvas = (w: number, h: number) => HTMLCanvasElement;
 let make: MakeCanvas | null = null;
 export function setCanvasFactory(f: MakeCanvas): void { make = f; }
+export function newCanvas(w: number, h: number): HTMLCanvasElement | null { return make ? make(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))) : null; }
 
 export interface Sprite { canvas: HTMLCanvasElement | null; w: number; h: number; ox: number; oy: number }
 const store = new Map<string, Sprite>();
 let budget = 0;
 
 /** 取（或生成）一张精灵图。w,h 为逻辑尺寸，(ox,oy) 为逻辑坐标原点在图内的位置；px 为每逻辑像素的设备像素数。 */
-export function sprite(key: string, w: number, h: number, ox: number, oy: number, px: number, draw: (p: Pen) => void): Sprite {
+export function sprite(key: string, w: number, h: number, ox: number, oy: number, px: number, draw: (p: Pen) => void, wash = true): Sprite {
   const q = Math.max(1, Math.round(px * 2) / 2);
   const k = key + '@' + q;
   const hit = store.get(k);
@@ -20,9 +21,10 @@ export function sprite(key: string, w: number, h: number, ox: number, oy: number
   const ctx = cv.getContext('2d')!;
   ctx.setTransform(q, 0, 0, q, ox * q, oy * q);
   draw(new Pen(ctx));
+  if (wash && STYLE === 'water') paperWash(ctx, cv.width, cv.height);
   const s: Sprite = { canvas: cv, w, h, ox, oy };
   store.set(k, s);
-  if (store.size > 400) { const first = store.keys().next().value as string; store.delete(first); }
+  if (store.size > 1200) { const first = store.keys().next().value as string; store.delete(first); }
   budget++;
   return s;
 }
@@ -33,3 +35,23 @@ export function blit(c: CanvasRenderingContext2D, s: Sprite, x: number, y: numbe
 export function clearSprites(): void { store.clear(); }
 export function spriteCount(): number { return store.size; }
 void budget;
+
+/** 纸纹：给画好的精灵图加一层确定性的细颗粒（只动不透明的像素），像水彩纸上的晕染。失败（环境不支持 getImageData）就跳过。 */
+function paperWash(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  if (w * h > 6_000_000) return;
+  try {
+    const im = ctx.getImageData(0, 0, w, h), d = im.data;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4, a = d[i + 3];
+        if (a < 12) continue;
+        // 两层不同尺度的伪随机：细颗粒 + 4px 的轻微块状浓淡
+        let n = (Math.imul(x * 73856093 ^ y * 19349663, 0x45d9f3b) >>> 16) & 255;
+        const m = (Math.imul((x >> 2) * 83492791 ^ (y >> 2) * 2654435761, 0x2c1b3c6d) >>> 16) & 255;
+        const v = ((n - 128) * 0.045 + (m - 128) * 0.03) * (a / 255);
+        d[i] = d[i] + v; d[i + 1] = d[i + 1] + v; d[i + 2] = d[i + 2] + v * 0.9;
+      }
+    }
+    ctx.putImageData(im, 0, 0);
+  } catch { /* 忽略 */ }
+}

@@ -21,6 +21,7 @@ import { flowers, grassTuft, tree, type Env } from '../gfx/landscape';
 import { bigMoon, dragonBoat, fireworks, glow, kite, lanternString, mooncakes, mugwort, nightWash } from '../gfx/festival';
 import { C, type Rect, type Ui } from '../ui';
 import { drawSidePanel } from './sidepanel';
+import { makeRoad, type Want } from './folk';
 import { drawBuildButton, drawPlaque } from './widgets';
 
 /** 春节期间小镇换成雪夜 */
@@ -67,13 +68,7 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   // ---- 居民：沿主街与支路走动；做工的站在自家门前；歇着的坐在井边。个头按"门高左右"。
   const FH = 27 * Math.sqrt(SS / SPRITE_SCALE);
   const road = sampleRoad(mainRoadPts(gx0, PXt, MAP_H), 10);
-  let roadLen = 0; const cum = [0];
-  for (let k = 1; k < road.length; k++) { roadLen += Math.hypot(road[k][0] - road[k - 1][0], road[k][1] - road[k - 1][1]); cum.push(roadLen); }
-  const at = (d: number): [number, number, number] => { // 距离 d（往返）处的位置与朝向
-    const m = d % (roadLen * 2), s2 = m < roadLen ? m : roadLen * 2 - m; let k = 1; while (k < cum.length - 1 && cum[k] < s2) k++;
-    const f = (s2 - cum[k - 1]) / Math.max(0.001, cum[k] - cum[k - 1]);
-    return [road[k - 1][0] + (road[k][0] - road[k - 1][0]) * f, road[k - 1][1] + (road[k][1] - road[k - 1][1]) * f, m < roadLen ? 1 : -1];
-  };
+  const roadObj = makeRoad(road);
   const present = RESIDENTS.filter((rr) => st.residents[rr.id].present);
   const kk = SS / SPRITE_SCALE;
   const blds: { cx: number; base: number; id: string }[] = [];
@@ -81,24 +76,23 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   const wellY = TOP + PY * 2.45 + 9, wellX = road[Math.max(0, road.findIndex((q) => q[1] >= TOP + PY * 2.45))][0];
   const restSlots: [number, number][] = [[-30, 7], [30, 7], [-14, 15], [16, 16], [0, 21]];
   let restN = 0;
-  const folks = present.map((rr, k) => {
+  const wants: Want[] = present.map((rr, k) => {
     const rs = st.residents[rr.id];
     const home = rs.post && rs.post !== 'farm' ? st.buildings.findIndex((b, i) => b && b.id === rs.post && b.level > 0 && tileRow(i) < rows) : -1;
-    let x: number, y: number, dir = 1; let pose: Pose = 'walk';
     if (home >= 0) {
       const g = tileGeom(home, gx0, PXt), id = st.buildings[home]!.id;
       // 各人有各人的站位：门前偏一侧；磨坊水车在左，所以站右；码头站在广场正中
       const side = id === 'mill' ? 1 : id === 'dock' ? 0.25 : (k % 2 ? 1 : -1);
-      x = g.cx + side * 24 * kk; y = g.base + 12; pose = 'work'; dir = side >= 0 ? -1 : 1;
-    } else if (rs.post === 'farm' || k % 3 === 2) { // 歇着：围着水井，各占一个座
-      const sl = restSlots[restN++ % restSlots.length];
-      x = wellX + sl[0]; y = wellY + sl[1]; pose = 'rest'; dir = sl[0] > 0 ? -1 : 1;
-    } else {
-      const d = app.t * (9 + (k % 3) * 2) + (k / Math.max(1, present.length)) * roadLen * 2;
-      const q = at(d); x = q[0] + (k % 2 ? 7 : -7); y = q[1] + 2; dir = q[2];
+      return { id: rr.id, role: 'work' as const, sx: g.cx + side * 24 * kk, sy: g.base + 12, sdir: side >= 0 ? -1 : 1 };
     }
-    return { id: rr.id, x, y, dir, pose };
+    if (rs.post === 'farm' || k % 3 === 2) { // 歇着：围着水井，各占一个座
+      const sl = restSlots[restN++ % restSlots.length];
+      return { id: rr.id, role: 'rest' as const, sx: wellX + sl[0], sy: wellY + sl[1], sdir: sl[0] > 0 ? -1 : 1 };
+    }
+    return { id: rr.id, role: 'walk' as const };
   });
+  const sim = app.folk.step(app.dt, app.t, wants, roadObj);
+  const folks = sim.map((f) => ({ ...f }));
   // 不被建筑挡住：落在某座建筑身后的，挪到它门前；再把挨得太近的人推开
   for (const f of folks) for (const b of blds) if (Math.abs(f.x - b.cx) < 30 * kk && f.y > b.base - 38 * kk && f.y < b.base + 8) f.y = b.base + 12;
   for (let it = 0; it < 4; it++) for (let a1 = 0; a1 < folks.length; a1++) for (let b1 = a1 + 1; b1 < folks.length; b1++) {
@@ -136,7 +130,7 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
       }
     }
   }
-  for (const f of folks) items.push({ y: f.y, draw: () => drawFigure(p, f.id, f.x, f.y, FH, { pose: f.pose, t: app.t + f.x * 0.01, dir: f.dir, expr: 'calm', seed: f.x }) });
+  for (const f of folks) items.push({ y: f.y, draw: () => { drawFigure(p, f.id, f.x, f.y, FH, { pose: f.pose, t: app.t, dir: f.dir, facing: f.facing, expr: 'calm', seed: f.id.length * 1.7 + f.id.charCodeAt(0) }); if (f.bubble) drawBubble(p, f.x, f.y - FH - 4, f.bubble.text); } });
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.draw();
   festivalLayer(app, p, { W, H: MAP_H, kk, blds, road, wellX, wellY, TOPY: TOP });
@@ -217,6 +211,15 @@ function festivalLayer(app: App, p: Pen, o: { W: number; H: number; kk: number; 
     for (const f of [1.2, 2.6, 3.9]) { const y = TOP + PY * f, x = rx(y); lanternString(p, x - 62, x + 62, y - 6, t, 5, true); }
     mooncakes(p, o.wellX + 30, o.wellY + 14);
   }
+}
+/** 说话的小气泡：纸色圆角框 + 小尾巴 */
+function drawBubble(p: Pen, x: number, y: number, text: string): void {
+  const w = p.measure(text, 10.5, 900) + 12, h = 17, bx = x - w / 2, by = y - h - 3;
+  p.rect(bx + 0.8, by + 1.8, w, h, 7, 'rgba(36,24,14,0.25)');
+  p.path(`M${x - 3} ${by + h - 1} L${x} ${by + h + 4} L${x + 3} ${by + h - 1} Z`, '#fff8e4', INK, 1.4);
+  p.rect(bx, by, w, h, 7, p.vgrad(by, h, '#fffdf2', '#f1e5c4'), INK, 1.6);
+  p.rect(x - 2.6, by + h - 2, 5.2, 3.2, 0, '#f6ecd4');
+  p.text(text, x, by + h / 2 + 0.6, 10.5, INK, undefined, 0, 'center', 900);
 }
 function drawLevelBadge(p: Pen, x: number, y: number, L: number): void {
   const col = L >= 5 ? ['#ffe08a', '#e8a838'] : L >= 3 ? ['#d8f0c8', '#78b860'] : ['#f6ecd0', '#c8b890'];

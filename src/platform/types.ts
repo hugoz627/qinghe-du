@@ -38,6 +38,8 @@ export interface Platform {
   onPointer(cb: (e: PointerEvt) => void): void;
   onVisibility(cb: (visible: boolean) => void): void;
   requestFrame(cb: (tMs: number) => void): void;
+  /** 加载一张图片（人物插画）。网页：Image；微信：wx.createImage。 */
+  loadImage(src: string): Promise<CanvasImageSource & { width: number; height: number }>;
   /** 振动/反馈等可选 */
   haptic?(): void;
 }

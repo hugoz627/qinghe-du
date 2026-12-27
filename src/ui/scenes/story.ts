@@ -3,7 +3,8 @@ import type { Choice, StoryDef } from '../../core/story';
 import type { App } from '../app';
 import { LW } from '../app';
 import { RESIDENTS } from '../../core/data/residents';
-import { drawPortraitCard } from '../gfx/people';
+import { drawFigure, drawPortraitCard } from '../gfx/people';
+import { hasFull, preload } from '../gfx/portraits';
 import { INK, Pen } from '../gfx/pen';
 import { C, type Ui } from '../ui';
 import { paperPanel, titleTag } from './widgets';
@@ -39,13 +40,23 @@ export function drawStoryModal(app: App, ui: Ui, v: StoryView): void {
   const bodyH = textH + 14 + (showChoices ? choicesH : 46);
   const cardH = Math.min(maxH, 52 + bodyH + 10);
   const cy = Math.max(top, (app.LH - cardH) / 2 - 10);
+  // 讲话的人：事件 id 里带居民 id，或这页开头提到名字。有立绘就让人站在卡片后面探出半身；没有就在角上放一张头像。
+  const head = (text || '').slice(0, 40);
+  const who = RESIDENTS.find((q) => v.def.id.includes(q.id)) ?? RESIDENTS.find((q) => st.residents[q.id]?.present && head.includes(q.name));
+  if (who) preload(who.id);
+  const avail = cy - app.safeTop - 6;
+  const standing = !!who && hasFull(who.id) && avail >= 80;
+  if (standing) {
+    const vis = Math.min(190, avail), FH = Math.min(330, vis * 2.3), feet = cy - vis + FH;
+    pen.oval(cx + 76, cy + 4, 70, 9, 'rgba(60,40,24,0.25)');
+    drawFigure(pen, who!.id, cx + 76, feet, FH, { pose: 'idle', t: app.t, dir: 1, expr: v.result !== null ? 'smile' : 'calm', seed: 2 });
+  }
   paperPanel(pen, cx, cy, cw, cardH, 18);
   titleTag(pen, LW / 2, cy - 14, v.def.title, cw - 90);
-  // 讲话的人：事件 id 里带居民名时，在左上角露一张头像
-  const who = RESIDENTS.find((q) => v.def.id.includes(q.id));
-  if (who) drawPortraitCard(pen, who.id, cx + 12, cy - 30, 54);
+  if (who && !standing) drawPortraitCard(pen, who.id, cx + 12, cy - 30, 54);
+  if (standing) pen.text(who!.name, cx + 76, cy + 20, 12, INK, undefined, 0, 'center', 900);
   if (v.pages.length > 1 && v.result === null) pen.text(`${v.page + 1}/${v.pages.length}`, cx + cw - 20, cy + 22, 11, C.ink3, undefined, 0, 'right', 700);
-  const bx = cx + 20, by = cy + (who ? 40 : 34), bh = cardH - (who ? 50 : 44);
+  const bx = cx + 20, by = cy + (standing ? 40 : who ? 40 : 34), bh = cardH - (who ? 50 : 44);
   const key = 'story';
   ui.resetScroll(key + v.page + (v.result ? 'r' : ''));
   ui.scrollArea(key + v.page + (v.result ? 'r' : ''), bx - 4, by, inner + 8, bh, bodyH + 6, () => {

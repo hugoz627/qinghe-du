@@ -6,7 +6,8 @@ import { storyAvailable } from '../../core/residentStory';
 import { startResidentStory } from './storyStart';
 import type { App } from '../app';
 import { LW } from '../app';
-import { drawPortraitCard } from '../gfx/people';
+import { drawFigure, drawPortraitCard } from '../gfx/people';
+import { hasFull, preload } from '../gfx/portraits';
 import { Pen } from '../gfx/pen';
 import { C, type Rect, type Ui } from '../ui';
 
@@ -53,11 +54,28 @@ function openResident(app: App, id: string): void {
     draw: (ui, x, y, w, close) => {
       const rs = st.residents[id];
       let h = 0;
-      drawPortraitCard(new Pen(ui.ctx), id, x, y, 72);
-      ui.text(`${rs.level} 级 / ${MAX_RESIDENT_LEVEL}`, x + 84, y + 4, { size: 15, bold: true, color: C.greenD });
-      ui.text(`信赖 ${Math.round(rs.trust)}/100`, x + 84, y + 26, { size: 13, color: C.ink2 });
-      ui.text(`喜好：${def.likes}`, x + 84, y + 48, { size: 12, color: C.ink2, max: w - 84 });
-      h = 80;
+      const pen = new Pen(ui.ctx);
+      preload(id);
+      if (hasFull(id)) {
+        // 有立绘：全身像站在左边，数据写在右边
+        const FHt = 228;
+        pen.oval(x + 62, y + FHt - 2, 56, 9, 'rgba(70,50,30,0.22)');
+        drawFigure(pen, id, x + 62, y + FHt, 214, { pose: 'idle', t: app.t, dir: 1, expr: 'calm', seed: 1 });
+        const tx = x + 132;
+        pen.text(`${def.title} · ${def.age} 岁`, tx, y + 14, 14, C.ink2, undefined, 0, 'left', 700);
+        pen.text(`${rs.level} 级 / ${MAX_RESIDENT_LEVEL}`, tx, y + 44, 17, C.greenD, undefined, 0, 'left', 900);
+        ui.bar(tx, y + 62, w - 132, 7, rs.trust / 100, C.red);
+        pen.text(`信赖 ${Math.round(rs.trust)}/100`, tx, y + 84, 12.5, C.ink2, undefined, 0, 'left', 700);
+        pen.text(`擅${SK[def.skill]} · ${postName(rs.post)}`, tx, y + 108, 13, rs.post ? C.greenD : C.ink3, undefined, 0, 'left', 800);
+        ui.para(`喜好：${def.likes}`, tx, y + 128, w - 132, { size: 12.5, lh: 18, color: C.ink2 });
+        h = FHt + 8;
+      } else {
+        drawPortraitCard(pen, id, x, y, 72);
+        ui.text(`${rs.level} 级 / ${MAX_RESIDENT_LEVEL}`, x + 84, y + 4, { size: 15, bold: true, color: C.greenD });
+        ui.text(`信赖 ${Math.round(rs.trust)}/100`, x + 84, y + 26, { size: 13, color: C.ink2 });
+        ui.text(`喜好：${def.likes}`, x + 84, y + 48, { size: 12, color: C.ink2, max: w - 84 });
+        h = 80;
+      }
       h += ui.para(def.bio, x, y + h, w, { size: 13, lh: 20 }) + 10;
       // 故事
       const avail = storyAvailable(st, id);

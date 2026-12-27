@@ -112,6 +112,20 @@ if (want('fix')) {
   for (const [tab, mt] of [['market', 4], ['more', 0]]) { await c2.page.evaluate(([t, m]) => { const a = window.__qinghe.app; a.popups = []; a.tab = t; a.sel.marketTab = m; }, [tab, mt]); await c2.page.waitForTimeout(500); await shot(c2.page, 'fix-' + tab); }
   await c2.ctx.close();
 }
+if (want('style2')) {
+  const { ctx, page } = await open({ width: 390, height: 844 }, 2);
+  await setup(page, { day: 30, tab: 'farm' });
+  await page.waitForTimeout(800); await shot(page, 'farm-390');
+  await page.evaluate(() => { window.__qinghe.app.tab = 'town'; }); await page.waitForTimeout(1500); await shot(page, 'town-390');
+  await page.evaluate(() => { window.__qinghe.app.tab = 'people'; }); await page.waitForTimeout(500);
+  await click(page, 'res:tianbo'); await page.waitForTimeout(900); await shot(page, 'popup-tianbo-390');
+  await page.evaluate(() => { window.__qinghe.app.popups = []; });
+  const talk = (id, title, pages, choice) => page.evaluate(([id, title, pages, choice]) => { const a = window.__qinghe.app; a.popups = []; a.story = null; a.openStory({ id, title, pages, choices: [{ id: 'ok', label: choice, effects: [], result: '' }] }, () => ''); }, [id, title, pages, choice]);
+  await talk('ashi_demo', '田埂边', ['阿拾把竹篓放在田埂上，抓出一把还带着泥的草。「这个止血，」她说，「那个是喂牲口的，别认错。」', '田伯在一旁笑着摇头：「这孩子认得的草，比我种过的庄稼还多。」'], '记下了'); await page.waitForTimeout(900); await shot(page, 'story-ashi-390');
+  await talk('liu_demo', '酒坊门前', ['柳三娘把坛口的粗布掖紧，抬头看了你一眼。「新酿的，还差十来天。」她拍了拍坛身，「急不得，急了就酸。」'], '等着'); await page.waitForTimeout(900); await shot(page, 'story-liu-390');
+  await talk('tianbo_demo', '谷穗', ['田伯捻着一穗粟，对着光看了又看。「今年的粒子饱，」他说，「就是水跟得慢了点。」'], '好'); await page.waitForTimeout(900); await shot(page, 'story-tianbo-390');
+  await ctx.close();
+}
 if (want('seasons')) {
   const { ctx, page } = await open({ width: 390, height: 844 }, 2);
   await setup(page, { day: 30, tab: 'town' });

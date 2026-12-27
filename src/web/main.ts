@@ -1,6 +1,8 @@
 import { App } from '../ui/app';
 import { advanceDay } from '../core/tick';
 import { createWebPlatform, fitCanvas } from '../platform/web';
+import { setArtSource } from '../ui/gfx/portraits';
+import { webArtSource } from './artSource';
 
 declare global { interface Window { __qinghe?: unknown } }
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -12,6 +14,7 @@ else boot();
 
 function boot(): void {
 const plat = createWebPlatform(canvas);
+setArtSource(webArtSource());
 fitCanvas(canvas, plat);
 const app = new App(plat);
 if (qs.has('seed')) app.fixedSeed = +(qs.get('seed') ?? 0) | 0;

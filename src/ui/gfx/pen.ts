@@ -6,8 +6,45 @@ export const tau = Math.PI * 2;
 export const FONT_STACK = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 
 /** 描边色：带一点红的深褐，比纯黑柔和，和暖色底相配 */
-export const INK = '#46302a';
+export const INK = '#52392f';
 export const INK_SOFT = 'rgba(70,48,42,0.55)';
+
+// ---------------------------------------------------------------- 水彩墨线风格
+/** 画风开关：'water' 水彩淡染 + 浓淡粗细变化的墨线；'classic' 原来的粗描边。 */
+export let STYLE: 'water' | 'classic' = 'water';
+export function setStyle(s: 'water' | 'classic'): void { STYLE = s; softCache.clear(); }
+const softCache = new Map<string, string>();
+function parseCol(s: string): [number, number, number, number] | null {
+  if (s[0] === '#') { const h = s.length === 4 ? s[1] + s[1] + s[2] + s[2] + s[3] + s[3] : s.slice(1, 7); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1]; }
+  const m = /^rgba?\(([^)]+)\)$/.exec(s);
+  if (!m) return null;
+  const v = m[1].split(',').map((x) => parseFloat(x));
+  return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1];
+}
+/** 淡染：降一点饱和度、向纸色靠一点；半透明的白色高光（塑料感的来源）几乎去掉 */
+export function soft(col: string): string {
+  if (STYLE !== 'water') return col;
+  const hit = softCache.get(col); if (hit) return hit;
+  const c = parseCol(col); if (!c) return col;
+  let [r, g, b, a] = c;
+  if (r > 245 && g > 245 && b > 245 && a < 0.95) a *= 0.3;
+  const l = r * 0.3 + g * 0.59 + b * 0.11, k = 0.68;
+  r = l + (r - l) * k; g = l + (g - l) * k; b = l + (b - l) * k;
+  r += (244 - r) * 0.09; g += (236 - g) * 0.09; b += (216 - b) * 0.09;
+  const out = `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${+a.toFixed(3)})`;
+  softCache.set(col, out); return out;
+}
+/** 渐变的各档颜色向平均色靠拢 40%：明暗过渡变平缓，没有"亮面—暗面"的塑料反差 */
+function flatten(cols: string[]): string[] {
+  if (STYLE !== 'water' || cols.length < 2) return cols.map(soft);
+  const ps = cols.map(parseCol);
+  if (ps.some((x) => !x)) return cols.map(soft);
+  const n = ps.length, avg = [0, 1, 2, 3].map((k) => ps.reduce((t, x) => t + x![k], 0) / n);
+  return ps.map((x) => soft(`rgba(${[0, 1, 2].map((k) => Math.round(x![k] * 0.6 + avg[k] * 0.4)).join(',')},${x![3] * 0.6 + avg[3] * 0.4})`));
+}
+
+/** 描边色只换成淡一点的墨褐，不做降饱和 */
+function soft2(col: string): string { return col; }
 
 export function rgba(hex: string, a: number): string {
   const n = parseInt(hex.slice(1), 16);
@@ -77,23 +114,33 @@ export class Pen {
   }
   vgrad(y: number, h: number, ...cols: string[]): CanvasGradient {
     const g = this.c.createLinearGradient(0, y, 0, y + h);
-    cols.forEach((col, i) => g.addColorStop(cols.length === 1 ? 0 : i / (cols.length - 1), col));
+    flatten(cols).forEach((col, i) => g.addColorStop(cols.length === 1 ? 0 : i / (cols.length - 1), col));
     return g;
   }
   hgrad(x: number, w: number, ...cols: string[]): CanvasGradient {
     const g = this.c.createLinearGradient(x, 0, x + w, 0);
-    cols.forEach((col, i) => g.addColorStop(cols.length === 1 ? 0 : i / (cols.length - 1), col));
+    flatten(cols).forEach((col, i) => g.addColorStop(cols.length === 1 ? 0 : i / (cols.length - 1), col));
     return g;
   }
   radial(x: number, y: number, r: number, ...cols: string[]): CanvasGradient {
     const g = this.c.createRadialGradient(x, y, 0, x, y, r);
-    cols.forEach((col, i) => g.addColorStop(cols.length === 1 ? 0 : i / (cols.length - 1), col));
+    flatten(cols).forEach((col, i) => g.addColorStop(cols.length === 1 ? 0 : i / (cols.length - 1), col));
     return g;
+  }
+  /** 墨线：细的主线 + 极淡的宽"洇边" + 断续加粗的一道（笔压的浓淡变化）。classic 风格下就是一条均匀线。 */
+  private ink(line: Paint, w: number): void {
+    const c = this.c;
+    if (STYLE !== 'water') { c.strokeStyle = line; c.lineWidth = w; c.stroke(); return; }
+    const col = typeof line === 'string' ? soft2(line) : line, ga = c.globalAlpha;
+    if (w >= 1.9) { c.strokeStyle = col; c.lineWidth = w * 1.45; c.globalAlpha = ga * 0.1; c.stroke(); }
+    c.strokeStyle = col; c.lineWidth = Math.max(0.65, w * 0.5); c.globalAlpha = ga * 0.92; c.stroke();
+    if (w >= 2.2 && c.setLineDash) { c.lineWidth = w * 0.82; c.globalAlpha = ga * 0.42; c.setLineDash([7 + w * 1.6, 4.5 + w, 3 + w, 6 + w * 1.2]); c.stroke(); c.setLineDash([]); }
+    c.globalAlpha = ga;
   }
   private finish(fill?: Paint, line?: Paint, w = 3): void {
     const c = this.c;
-    if (fill) { c.fillStyle = fill; c.fill(); }
-    if (line) { c.strokeStyle = line; c.lineWidth = w; c.stroke(); }
+    if (fill) { c.fillStyle = typeof fill === 'string' ? soft(fill) : fill; c.fill(); }
+    if (line) this.ink(line, w);
   }
   path(d: string, fill?: Paint, line?: Paint, w = 3): void { tracePath(this.c, d); this.finish(fill, line, w); }
   poly(pts: number[], fill?: Paint, line?: Paint, w = 3, close = true): void {
@@ -105,15 +152,15 @@ export class Pen {
   oval(x: number, y: number, rx: number, ry: number, fill?: Paint, line?: Paint, w = 3, rot = 0): void { ellipsePath(this.c, x, y, rx, ry, rot); this.finish(fill, line, w); }
   circle(x: number, y: number, r: number, fill?: Paint, line?: Paint, w = 3): void { this.oval(x, y, r, r, fill, line, w); }
   rect(x: number, y: number, w: number, h: number, r: number, fill?: Paint, line?: Paint, lw = 3): void { roundRectPath(this.c, x, y, w, h, r); this.finish(fill, line, lw); }
-  line(d: string, color: Paint = INK, w = 3): void { tracePath(this.c, d); this.c.strokeStyle = color; this.c.lineWidth = w; this.c.stroke(); }
-  seg(x1: number, y1: number, x2: number, y2: number, color: Paint = INK, w = 3): void { const c = this.c; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.strokeStyle = color; c.lineWidth = w; c.stroke(); }
+  line(d: string, color: Paint = INK, w = 3): void { tracePath(this.c, d); this.ink(color, w); }
+  seg(x1: number, y1: number, x2: number, y2: number, color: Paint = INK, w = 3): void { const c = this.c; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); this.ink(color, w); }
   star(x: number, y: number, r: number, fill: Paint, line?: Paint, w = 2, n = 5, inner = 0.55): void {
     const c = this.c; c.beginPath();
     for (let i = 0; i < n * 2; i++) { const a = (i * Math.PI) / n - Math.PI / 2, l = i % 2 ? r * inner : r; c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); }
     c.closePath(); this.finish(fill, line, w);
   }
   /** 贴地投影：压扁的暗色椭圆 */
-  shadow(x: number, y: number, rx: number, a = 0.26): void { this.oval(x, y, rx, rx * 0.26, `rgba(36,44,30,${a})`); }
+  shadow(x: number, y: number, rx: number, a = 0.26): void { this.oval(x, y, rx, rx * 0.26, STYLE === 'water' ? `rgba(70,58,40,${a * 0.8})` : `rgba(36,44,30,${a})`); }
   measure(s: string, size: number, weight = 900): number { this.c.font = `${weight} ${size}px ${FONT_STACK}`; return this.c.measureText(s).width; }
   /** 带描边的字 */
   text(s: string, x: number, y: number, size: number, fill: Paint, line?: Paint, lw = 4, align: CanvasTextAlign = 'center', weight = 900): void {
