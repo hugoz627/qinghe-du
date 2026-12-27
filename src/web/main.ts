@@ -3,6 +3,8 @@ import { advanceDay } from '../core/tick';
 import { createWebPlatform, fitCanvas } from '../platform/web';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
+const qs = new URLSearchParams(location.search);
+if (qs.has('gallery')) { void import('./gallery').then((g) => g.runGallery(canvas, qs.get('gallery')!, +(qs.get('season') ?? 0), qs.get('ids')?.split(','))); throw new Error('gallery'); }
 const plat = createWebPlatform(canvas);
 fitCanvas(canvas, plat);
 const app = new App(plat);

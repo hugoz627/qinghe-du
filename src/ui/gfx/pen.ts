@@ -1,0 +1,119 @@
+// 统一画笔：所有绘制都走这里，保证描边、明暗、圆角、阴影是同一套规矩（见 docs/art.md）。
+// 不使用 Path2D / roundRect / ellipse（微信小游戏里不一定有），全部用基础路径指令自己实现。
+type Ctx = CanvasRenderingContext2D;
+export type Paint = string | CanvasGradient;
+export const tau = Math.PI * 2;
+
+/** 描边色：带一点红的深褐，比纯黑柔和，和暖色底相配 */
+export const INK = '#46302a';
+export const INK_SOFT = 'rgba(70,48,42,0.55)';
+
+export function rgba(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+export function mix(a: string, b: string, t: number): string {
+  const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
+  const f = (s: number) => Math.round(((x >> s) & 255) * (1 - t) + ((y >> s) & 255) * t);
+  return `rgb(${f(16)},${f(8)},${f(0)})`;
+}
+/** 在 hex 上提亮(>0)或压暗(<0) */
+export function tone(hex: string, amt: number): string { return amt >= 0 ? mix(hex, '#ffffff', amt) : mix(hex, '#2a1a14', -amt); }
+
+const NUM = /-?\d*\.?\d+(?:e-?\d+)?/y;
+/** 把 SVG 路径字符串翻译成 canvas 指令（支持 M L H V C Q Z 及小写相对形式） */
+export function tracePath(c: Ctx, d: string): void {
+  let i = 0, cx = 0, cy = 0, sx = 0, sy = 0, cmd = '';
+  const n = d.length;
+  const num = (): number => { while (i < n && (d[i] === ' ' || d[i] === ',')) i++; NUM.lastIndex = i; const m = NUM.exec(d); if (!m) throw new Error('路径解析失败：' + d); i = NUM.lastIndex; return parseFloat(m[0]); };
+  const more = (): boolean => { while (i < n && (d[i] === ' ' || d[i] === ',')) i++; return i < n && !/[A-Za-z]/.test(d[i]); };
+  c.beginPath();
+  while (i < n) {
+    while (i < n && (d[i] === ' ' || d[i] === ',')) i++;
+    if (i >= n) break;
+    if (/[A-Za-z]/.test(d[i])) cmd = d[i++];
+    const rel = cmd >= 'a' && cmd <= 'z';
+    const C = cmd.toUpperCase();
+    if (C === 'Z') { c.closePath(); cx = sx; cy = sy; continue; }
+    do {
+      if (C === 'M') { let x = num(), y = num(); if (rel) { x += cx; y += cy; } c.moveTo(x, y); cx = sx = x; cy = sy = y; cmd = rel ? 'l' : 'L'; break; }
+      if (C === 'L') { let x = num(), y = num(); if (rel) { x += cx; y += cy; } c.lineTo(x, y); cx = x; cy = y; }
+      else if (C === 'H') { let x = num(); if (rel) x += cx; c.lineTo(x, cy); cx = x; }
+      else if (C === 'V') { let y = num(); if (rel) y += cy; c.lineTo(cx, y); cy = y; }
+      else if (C === 'Q') { let a = num(), b = num(), x = num(), y = num(); if (rel) { a += cx; b += cy; x += cx; y += cy; } c.quadraticCurveTo(a, b, x, y); cx = x; cy = y; }
+      else if (C === 'C') { let a = num(), b = num(), e = num(), f = num(), x = num(), y = num(); if (rel) { a += cx; b += cy; e += cx; f += cy; x += cx; y += cy; } c.bezierCurveTo(a, b, e, f, x, y); cx = x; cy = y; }
+      else throw new Error('不支持的路径指令 ' + cmd);
+    } while (more());
+  }
+}
+export function ellipsePath(c: Ctx, x: number, y: number, rx: number, ry: number, rot = 0): void {
+  c.beginPath();
+  c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(rx, ry); c.arc(0, 0, 1, 0, tau); c.restore();
+}
+export function roundRectPath(c: Ctx, x: number, y: number, w: number, h: number, r: number): void {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.beginPath();
+  c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r);
+  c.lineTo(x + w, y + h - r); c.arcTo(x + w, y + h, x + w - r, y + h, r);
+  c.lineTo(x + r, y + h); c.arcTo(x, y + h, x, y + h - r, r);
+  c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath();
+}
+
+export class Pen {
+  constructor(public c: Ctx) { c.lineJoin = 'round'; c.lineCap = 'round'; }
+  /** 局部坐标系：平移 + 缩放（+ 旋转）后画 draw */
+  at(x: number, y: number, s: number, draw: () => void, rot = 0, flip = 1): void {
+    const c = this.c; c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(s * flip, s); draw(); c.restore();
+  }
+  vgrad(y: number, h: number, ...cols: string[]): CanvasGradient {
+    const g = this.c.createLinearGradient(0, y, 0, y + h);
+    cols.forEach((col, i) => g.addColorStop(cols.length === 1 ? 0 : i / (cols.length - 1), col));
+    return g;
+  }
+  hgrad(x: number, w: number, ...cols: string[]): CanvasGradient {
+    const g = this.c.createLinearGradient(x, 0, x + w, 0);
+    cols.forEach((col, i) => g.addColorStop(cols.length === 1 ? 0 : i / (cols.length - 1), col));
+    return g;
+  }
+  radial(x: number, y: number, r: number, ...cols: string[]): CanvasGradient {
+    const g = this.c.createRadialGradient(x, y, 0, x, y, r);
+    cols.forEach((col, i) => g.addColorStop(cols.length === 1 ? 0 : i / (cols.length - 1), col));
+    return g;
+  }
+  private finish(fill?: Paint, line?: Paint, w = 3): void {
+    const c = this.c;
+    if (fill) { c.fillStyle = fill; c.fill(); }
+    if (line) { c.strokeStyle = line; c.lineWidth = w; c.stroke(); }
+  }
+  path(d: string, fill?: Paint, line?: Paint, w = 3): void { tracePath(this.c, d); this.finish(fill, line, w); }
+  poly(pts: number[], fill?: Paint, line?: Paint, w = 3, close = true): void {
+    const c = this.c; c.beginPath(); c.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+    if (close) c.closePath();
+    this.finish(fill, line, w);
+  }
+  oval(x: number, y: number, rx: number, ry: number, fill?: Paint, line?: Paint, w = 3, rot = 0): void { ellipsePath(this.c, x, y, rx, ry, rot); this.finish(fill, line, w); }
+  circle(x: number, y: number, r: number, fill?: Paint, line?: Paint, w = 3): void { this.oval(x, y, r, r, fill, line, w); }
+  rect(x: number, y: number, w: number, h: number, r: number, fill?: Paint, line?: Paint, lw = 3): void { roundRectPath(this.c, x, y, w, h, r); this.finish(fill, line, lw); }
+  line(d: string, color: Paint = INK, w = 3): void { tracePath(this.c, d); this.c.strokeStyle = color; this.c.lineWidth = w; this.c.stroke(); }
+  seg(x1: number, y1: number, x2: number, y2: number, color: Paint = INK, w = 3): void { const c = this.c; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.strokeStyle = color; c.lineWidth = w; c.stroke(); }
+  star(x: number, y: number, r: number, fill: Paint, line?: Paint, w = 2, n = 5, inner = 0.55): void {
+    const c = this.c; c.beginPath();
+    for (let i = 0; i < n * 2; i++) { const a = (i * Math.PI) / n - Math.PI / 2, l = i % 2 ? r * inner : r; c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); }
+    c.closePath(); this.finish(fill, line, w);
+  }
+  /** 贴地投影：压扁的暗色椭圆 */
+  shadow(x: number, y: number, rx: number, a = 0.26): void { this.oval(x, y, rx, rx * 0.26, `rgba(36,44,30,${a})`); }
+  /** 带描边的字 */
+  text(s: string, x: number, y: number, size: number, fill: Paint, line?: Paint, lw = 4, align: CanvasTextAlign = 'center', weight = 900): void {
+    const c = this.c;
+    c.font = `${weight} ${size}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif`;
+    c.textAlign = align; c.textBaseline = 'middle';
+    if (line) { c.lineWidth = lw; c.strokeStyle = line; c.strokeText(s, x, y); }
+    c.fillStyle = fill; c.fillText(s, x, y);
+  }
+}
+export function rng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
