@@ -30,9 +30,9 @@ export function drawSidePanel(app: App, ui: Ui, r: Rect): void {
       const def = BUILDING_BY_ID[b.id];
       const season = dateOf(st.day).season;
       const spr = sprite(`b:${b.id}:${b.level}:${season}:false`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, app.scale * app.dpr * 0.8, (pp) => drawBuildingStatic(pp, b.id, { L: b.level, season, festive: false }));
-      p.rect(ix, y, 86, 80, 12, p.vgrad(y, 80, '#dff0e0', '#b8d8a4'), INK, 2);
-      c.save(); c.beginPath(); c.rect(ix + 1, y + 1, 84, 78); c.clip();
-      blit(c, spr, ix + 43, y + 70, 0.62);
+      p.rect(ix, y, 86, 70, 12, p.vgrad(y, 70, '#dff0e0', '#b8d8a4'), INK, 2);
+      c.save(); c.beginPath(); c.rect(ix + 1, y + 1, 84, 68); c.clip();
+      blit(c, spr, ix + 43, y + 62, 0.56);
       c.restore();
       p.text(def.name, ix + 98, y + 12, 18, INK, undefined, 0, 'left', 900);
       // 等级：五格小牌
@@ -40,10 +40,10 @@ export function drawSidePanel(app: App, ui: Ui, r: Rect): void {
       p.text(b.level ? `${b.level} 级` : '残垣', ix + 98 + 5 * 17 + 6, y + 33, 11, C.ink2, undefined, 0, 'left', 800);
       const hs = residentAt(st, b.id);
       if (def.post) p.text(hs ? '坐镇：' + (RESIDENTS.find((q) => q.id === hs)?.name ?? '') : '无人坐镇', ix + 98, y + 52, 12, hs ? C.greenD : C.red, undefined, 0, 'left', 800);
-      y += 90;
-      y += ui.para(b.level === 0 ? '一片废墟，修一修还能用。' : def.desc, ix, y, iw, { size: 12.5, lh: 18, color: C.ink2 }) + 4;
+      y += 76;
+      y += ui.para(b.level === 0 ? '一片废墟，修一修还能用。' : def.desc, ix, y, iw, { size: 12, lh: 16, color: C.ink2 }) + 2;
       for (const t of activeAdjacency(st, i).slice(0, 2)) y += ui.para('· ' + t, ix, y, iw, { size: 11.5, lh: 16, color: C.greenD });
-      const bh = 40, by = Math.min(py + ph - bh - 14, Math.max(y + 6, py + ph - bh - 14));
+      const bh = wide ? 40 : 34, by = py + ph - bh - 12;
       if (ui.button('town:detail', b.level ? '升级 · 配方 · 坐镇' : '修复', ix, by, iw, bh, { fill: C.green, size: 15 })) openTile(app, i);
     } else {
       p.text('空地', ix, y + 10, 18, INK, undefined, 0, 'left', 900);
@@ -72,6 +72,7 @@ export function drawSidePanel(app: App, ui: Ui, r: Rect): void {
       p.text(`${q.title} · ${rs.level} 级`, x + 74, yy + 62, 10.5, C.ink3, undefined, 0, 'left', 600);
       if (ui.hit('res:' + q.id, q.name, x, yy, cw, chH)) { app.tab = 'people'; app.sfx('tap'); }
     });
+    todoChips(app, ui, p, { ix, iw, py, ph, rows });
     return;
   }
   const n = folks.length, gap = 4, cw = (iw - (n - 1) * gap) / n;
@@ -83,6 +84,11 @@ export function drawSidePanel(app: App, ui: Ui, r: Rect): void {
     p.text(rs.post ? postName(rs.post) : '歇着', x + cw / 2, yy + cw + 26, 9.5, rs.post ? C.greenD : C.ink3, undefined, 0, 'center', 700);
     if (ui.hit('res:' + q.id, q.name, x, yy - 6, cw, cw + 40)) { app.tab = 'people'; app.sfx('tap'); }
   });
+  todoChips(app, ui, p, { ix, iw, py, ph, rows });
+}
+
+function todoChips(app: App, ui: Ui, p: Pen, o: { ix: number; iw: number; py: number; ph: number; rows: number }): void {
+  const st = app.session!.state, { ix, iw, py, ph, rows } = o;
   // 镇上待办：一眼看出该干什么
   const ripe = st.plots.filter((q) => q.cleared && isRipe(q)).length;
   const need = st.buildings.filter((b, k) => b && b.level > 0 && tileRow(k) < rows && BUILDING_BY_ID[b.id].post && b.id !== 'house' && !residentAt(st, b.id)).length;

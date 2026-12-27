@@ -36,10 +36,13 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   const wide = app.wide;
   // ---- 地图区与侧栏
   const sideW = wide ? 372 : 0;
-  const view = { x: r.x, y: r.y, w: r.w - sideW, h: wide ? r.h : Math.min(MAP_H, r.h - 150) };
+  const view = { x: r.x, y: r.y, w: r.w, h: wide ? r.h : Math.min(MAP_H, r.h - 150) };
   const sc = wide ? Math.min(view.h / MAP_H, 1.5) : 1;
   const W = Math.max(MAP_W, view.w / sc);   // 逻辑宽度（宽屏时两侧会延伸出更多风景）
-  const gx0 = gridX0(W);
+  const gridW = Math.max(MAP_W, W - sideW / sc);
+  const PXt = wide ? Math.min(124, Math.max(PX, (gridW - 70) / TOWN_COLS)) : PX;
+  const SS = SPRITE_SCALE * PXt / PX;
+  const gx0 = gridX0(gridW, PXt);
   const px = sc * app.scale * app.dpr;
   // 外部（侧栏/面板）可见的点击坐标换算：地图内的 (x,y) -> 屏幕逻辑坐标
   const sx = (x: number) => view.x + (view.w - W * sc) / 2 + x * sc;
@@ -50,9 +53,9 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   c.translate(view.x + (view.w - W * sc) / 2, view.y); c.scale(sc, sc);
   const p = new Pen(c);
   // 底图（缓存）
-  const bg = sprite(`townbg:${env.season}:${env.festive}:${Math.round(W)}`, W, MAP_H, 0, 0, px, (pp) => drawTownBg(pp, W, MAP_H, env));
+  const bg = sprite(`townbg:${env.season}:${env.festive}:${Math.round(W)}:${Math.round(PXt)}:${Math.round(gridW)}`, W, MAP_H, 0, 0, px, (pp) => drawTownBg(pp, W, MAP_H, env, PXt, gridW));
   blit(c, bg, 0, 0);
-  drawTownLive(p, W, env, app.t, gx0);
+  drawTownLive(p, W, env, app.t, gx0, PXt);
   const rows = openTownRows(st);
   const buildMode = app.buildMode;
   const nowRow = (row: number) => row;
@@ -63,10 +66,10 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
     const home = rs.post ? st.buildings.findIndex((b, i) => b && b.id === rs.post && b.level > 0 && tileRow(i) < rows) : -1;
     let x: number, y: number, dir = 1; let pose: Pose = 'walk';
     if (home >= 0) {
-      const g = tileGeom(home, gx0);
-      x = g.cx + 30 + Math.sin(app.t * 0.5 + k) * 3; y = g.base + 6; pose = 'work'; dir = -1;
+      const g = tileGeom(home, gx0, PXt);
+      x = g.cx + 30 * SS / SPRITE_SCALE + Math.sin(app.t * 0.5 + k) * 3; y = g.base + 6; pose = 'work'; dir = -1;
     } else if (k % 3 === 2) { // 歇着：坐在井边石上
-      const g = tileGeom(2 * TOWN_COLS + 3, gx0); x = g.cx - 40 + (k % 2) * 16; y = g.base + 8; pose = 'rest'; dir = 1;
+      const g = tileGeom(2 * TOWN_COLS + 3, gx0, PXt); x = g.cx - 40 + (k % 2) * 16; y = g.base + 8; pose = 'rest'; dir = 1;
     } else {
       const row = (k * 2 + 1) % TOWN_ROWS, y0 = TOP + row * PY + PY - 2;
       const span = W - 80, ph = (app.t * (10 + k) + k * 97) % (span * 2);
@@ -78,21 +81,21 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   for (let row = 0; row < TOWN_ROWS; row++) {
     for (let col = 0; col < TOWN_COLS; col++) {
       const i = row * TOWN_COLS + col;
-      const g = tileGeom(i, gx0);
+      const g = tileGeom(i, gx0, PXt);
       const open = row < rows;
       const b = st.buildings[i];
       if (open && b) {
         const L = b.level;
-        const spr = sprite(`b:${b.id}:${L}:${env.season}:${env.festive}`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, px * SPRITE_SCALE, (pp) => drawBuildingStatic(pp, b.id, { L, season: env.season, festive: env.festive }));
-        p.oval(g.cx, g.base + 2, 44, 11, 'rgba(120,90,50,0.16)'); p.oval(g.cx, g.base + 1, 34, 7.5, 'rgba(235,215,160,0.35)');
+        const spr = sprite(`b:${b.id}:${L}:${env.season}:${env.festive}`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, px * SS, (pp) => drawBuildingStatic(pp, b.id, { L, season: env.season, festive: env.festive }));
+        p.oval(g.cx, g.base + 2, 44 * SS / SPRITE_SCALE, 11 * SS / SPRITE_SCALE, 'rgba(120,90,50,0.16)'); p.oval(g.cx, g.base + 1, 34 * SS / SPRITE_SCALE, 7.5 * SS / SPRITE_SCALE, 'rgba(235,215,160,0.35)');
         const sel = app.sel.tile === i;
-        if (sel) { p.oval(g.cx, g.base + 2, 40, 12, 'rgba(255,214,90,0.5)', GOLD.mid, 2.4); }
-        blit(c, spr, g.cx, g.base, SPRITE_SCALE);
-        p.at(g.cx, g.base, SPRITE_SCALE, () => drawBuildingAnim(p, b.id, { L, season: env.season, festive: env.festive }, app.t));
+        if (sel) { p.oval(g.cx, g.base + 2, 40 * SS / SPRITE_SCALE, 12 * SS / SPRITE_SCALE, 'rgba(255,214,90,0.5)', GOLD.mid, 2.4); }
+        blit(c, spr, g.cx, g.base, SS);
+        p.at(g.cx, g.base, SS, () => drawBuildingAnim(p, b.id, { L, season: env.season, festive: env.festive }, app.t));
         // 等级角标与缺人图标
-        if (L > 0) drawLevelBadge(p, g.cx - 34, g.base - 46, L);
+        if (L > 0) drawLevelBadge(p, g.cx - 34 * SS / SPRITE_SCALE * 0.9, g.base - 46 * SS / SPRITE_SCALE, L);
         const def = BUILDING_BY_ID[b.id];
-        if (L > 0 && def.post && !residentAt(st, b.id) && b.id !== 'house') drawNeedHand(p, g.cx + 26, g.base - 40, app.t);
+        if (L > 0 && def.post && !residentAt(st, b.id) && b.id !== 'house') drawNeedHand(p, g.cx + 26 * SS / SPRITE_SCALE, g.base - 44 * SS / SPRITE_SCALE, app.t);
       } else if (open) {
         const kind = (i * 7 + 3) % 6;
         if (buildMode) drawPlotMarker(p, g.cx, g.base, app.t, app.sel.tile === i);
@@ -102,7 +105,7 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
         else grassTuft(p, g.cx - 10, g.base - 10, env, i);
       }
       // 本行居民
-      if (col === TOWN_COLS - 1) for (const f of folks) if (f.row === row) drawFigure(p, f.id, f.x, f.y, 40, { pose: f.pose, t: app.t + f.x * 0.01, dir: f.dir, expr: 'calm' });
+      if (col === TOWN_COLS - 1) for (const f of folks) if (f.row === row) drawFigure(p, f.id, f.x, f.y, 40 * Math.sqrt(SS / SPRITE_SCALE), { pose: f.pose, t: app.t + f.x * 0.01, dir: f.dir, expr: 'calm' });
     }
   }
   // 未开放的行：云雾锁住
@@ -113,22 +116,22 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   }
   // 选中建筑的名牌
   if (app.sel.tile >= 0 && st.buildings[app.sel.tile] && tileRow(app.sel.tile) < rows) {
-    const i = app.sel.tile, b = st.buildings[i]!, g = tileGeom(i, gx0);
-    drawPlaque(p, g.cx, g.base - 96 * SPRITE_SCALE - 8, `${BUILDING_BY_ID[b.id].name}${b.level ? ' · ' + b.level + '级' : ' · 废墟'}`);
+    const i = app.sel.tile, b = st.buildings[i]!, g = tileGeom(i, gx0, PXt);
+    drawPlaque(p, g.cx, g.base - 96 * SS - 8, `${BUILDING_BY_ID[b.id].name}${b.level ? ' · ' + b.level + '级' : ' · 废墟'}`);
   }
   c.restore();
   void nowRow;
 
   // ---- 点击区（屏幕逻辑坐标）
   for (let i = 0; i < TOWN_COLS * TOWN_ROWS; i++) {
-    const g = tileGeom(i, gx0);
+    const g = tileGeom(i, gx0, PXt);
     if (g.row >= rows) continue;
     const b = st.buildings[i];
     const label = b ? BUILDING_BY_ID[b.id].name : '空地';
-    if (ui.hit('tile:' + i, label, sx(g.cx - PX / 2), sy(g.base - PY + 14), PX * sc, PY * sc)) onTile(app, i, !!b);
+    if (ui.hit('tile:' + i, label, sx(g.cx - PXt / 2), sy(g.base - PY + 14), PXt * sc, PY * sc)) onTile(app, i, !!b);
   }
   // ---- 地图上的控件
-  if (drawBuildButton(app, ui, view.x + view.w - 58, view.y + 8, buildMode)) { app.buildMode = !app.buildMode; app.sfx('tap'); }
+  if (drawBuildButton(app, ui, view.x + view.w - sideW - 58, view.y + 8, buildMode)) { app.buildMode = !app.buildMode; app.sfx('tap'); }
   // ---- 下方/侧边面板
   if (wide) drawSidePanel(app, ui, { x: r.x + r.w - sideW, y: r.y, w: sideW, h: r.h });
   else drawSidePanel(app, ui, { x: r.x, y: view.y + view.h, w: r.w, h: r.h - view.h });

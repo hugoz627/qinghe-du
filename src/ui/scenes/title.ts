@@ -43,7 +43,6 @@ function drawLogo(p: Pen, cx: number, y: number, scale: number, t: number): void
     c.lineJoin = 'round'; c.lineWidth = 15; c.strokeStyle = INK; c.strokeText(GAME_TITLE, 0, h / 2 + 3);
     c.lineWidth = 8; c.strokeStyle = '#fff4d0'; c.strokeText(GAME_TITLE, 0, h / 2 + 3);
     c.fillStyle = p.vgrad(14, 66, '#9fdc5c', '#4b9a3c', '#2a6a38'); c.fillText(GAME_TITLE, 0, h / 2 + 3);
-    c.save(); c.globalCompositeOperation = 'source-atop'; c.restore();
     p.seg(-62, 22, -40, 21, 'rgba(255,255,255,0.65)', 2.4);
     // 稻穗
     for (const sx of [-1, 1]) {

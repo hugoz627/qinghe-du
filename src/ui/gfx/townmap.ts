@@ -12,16 +12,16 @@ export const MAP_H = TOP + TOWN_ROWS * PY + 18;
 export const SPRITE_SCALE = 0.64;
 
 /** 地块 i 的中心偏移（地图坐标，gx0 为地块区左缘）；base 是建筑落脚点 */
-export function tileGeom(i: number, gx0: number): { cx: number; base: number; col: number; row: number } {
+export function tileGeom(i: number, gx0: number, px = PX): { cx: number; base: number; col: number; row: number } {
   const col = i % TOWN_COLS, row = Math.floor(i / TOWN_COLS);
-  return { cx: gx0 + col * PX + PX / 2, base: TOP + row * PY + PY - 12, col, row };
+  return { cx: gx0 + col * px + px / 2, base: TOP + row * PY + PY - 12, col, row };
 }
-export function gridX0(w: number): number { return (w - TOWN_COLS * PX) / 2; }
+export function gridX0(w: number, px = PX): number { return (w - TOWN_COLS * px) / 2; }
 
 /** 静态底图：天、山、江、港湾、地面、路、固定小品。 */
-export function drawTownBg(p: Pen, W: number, H: number, e: Env): void {
+export function drawTownBg(p: Pen, W: number, H: number, e: Env, PX = 76, gridW = W): void {
   const se = SEASON[e.season];
-  const gx0 = gridX0(W);
+  const gx0 = gridX0(gridW, PX);
   sky(p, 0, 0, W, 90, e, 0);
   hills(p, 0, 22, W, 54, e, 7);
   // 对岸：小树与远屋
@@ -63,7 +63,7 @@ export function drawTownBg(p: Pen, W: number, H: number, e: Env): void {
   for (const x of [20, dockX - 70, dockX + 70, W - 30]) reeds(p, x, 96, 0.8, 0, e);
 }
 /** 会动的背景：云、江面波光、水鸟、薄雾 */
-export function drawTownLive(p: Pen, W: number, e: Env, t: number, gx0: number): void {
+export function drawTownLive(p: Pen, W: number, e: Env, t: number, gx0: number, PX = 76): void {
   const dockX = gx0 + 2 * PX + PX / 2;
   cloud(p, ((t * 4 + 60) % (W + 120)) - 60, 14, 0.8, e); cloud(p, ((t * 2.6 + 250) % (W + 120)) - 60, 30, 0.6, e);
   const c = e.festive ? 'rgba(255,220,140,0.55)' : 'rgba(255,255,255,0.7)';
