@@ -6,7 +6,7 @@ import type { Choice, StoryDef } from '../core/story';
 import { Session } from '../core/session';
 import type { Mode } from '../core/types';
 import type { Platform, SfxName } from '../platform/types';
-import { C, Ui } from './ui';
+import { C, Ui, type Rect } from './ui';
 import { drawTitle } from './scenes/title';
 import { drawHud, drawTabs, TABS, type TabId } from './scenes/hud';
 import { drawFarm } from './scenes/farm';
@@ -22,7 +22,12 @@ import { BGM_FOR_SEASON } from './audioMap';
 import { dateOf } from '../core/calendar';
 import { drawBackdrop, skyGradient, weatherFx } from './art';
 
-export const LW = 390;
+/** 逻辑宽度。手机竖屏固定 390；电脑宽屏时随窗口变宽（界面按宽屏布局），旧界面仍画在 COL 宽的中间栏里。 */
+export let LW = 390;
+export const COL = 390;
+export function setLW(v: number): void { LW = v; }
+/** 宽屏时左侧导航条宽度 */
+export const RAIL = 78;
 
 export class App {
   ui = new Ui();
@@ -36,6 +41,12 @@ export class App {
   paused = false;
   /** 今天有节庆（场景里挂灯笼、贴春联） */
   festive = false;
+  /** 电脑宽屏布局（LW 随窗口变宽） */
+  wide = false;
+  /** 小镇建造状态：显示可建位置 */
+  buildMode = false;
+  /** 春节（雪夜灯笼）画面：节庆日自动开启，也可由测试钩子强制 */
+  spring = false; springForce: boolean | null = null;
   scale = 1; offX = 0; offY = 0; LH = 800; cssW = 390; cssH = 800; dpr = 1;
   safeTop = 0; safeBottom = 0;
   t = 0;
@@ -65,10 +76,17 @@ export class App {
   resize(): void {
     const s = this.plat.screen();
     this.cssW = s.width; this.cssH = s.height; this.dpr = s.dpr;
-    const colW = Math.min(s.width, s.height * 0.62);
-    this.scale = Math.min(colW / LW, s.height / 640);
-    const w = LW * this.scale;
-    this.offX = Math.floor((s.width - w) / 2);
+    this.wide = s.width >= 900 && s.width / s.height >= 1.3;
+    if (this.wide) {
+      this.scale = Math.max(0.7, Math.min(1.6, s.height / 760));
+      setLW(Math.round(s.width / this.scale));
+      this.offX = 0;
+    } else {
+      setLW(COL);
+      const colW = Math.min(s.width, s.height * 0.62);
+      this.scale = Math.min(colW / COL, s.height / 640);
+      this.offX = Math.floor((s.width - COL * this.scale) / 2);
+    }
     this.offY = 0;
     this.LH = s.height / this.scale;
     this.safeTop = s.safeTop / this.scale; this.safeBottom = s.safeBottom / this.scale;
@@ -143,6 +161,16 @@ export class App {
     }
   }
 
+  /** 宽屏时，手机版界面画在中间一栏（逻辑宽度临时切回 COL） */
+  private inColumn(ui: Ui, rect: Rect, fn: (r: Rect) => void): void {
+    const ctx = this.plat.ctx, cx = Math.round(rect.x + (rect.w - COL) / 2), lw = LW;
+    ctx.save(); ctx.translate(cx, 0);
+    ctx.fillStyle = 'rgba(40,28,16,0.18)'; ctx.fillRect(-6, rect.y, COL + 12, rect.h);
+    ui.ox += cx; setLW(COL);
+    fn({ x: 0, y: rect.y, w: COL, h: rect.h });
+    setLW(lw); ui.ox -= cx; ctx.restore();
+  }
+
   frame(tMs: number): void {
     const dt = this.lastFrame ? Math.min(0.25, (tMs - this.lastFrame) / 1000) : 0;
     this.lastFrame = tMs;
@@ -178,15 +206,18 @@ export class App {
       ui.enabled = !modalOpen;
       const fest = currentFestival(this);
       this.festive = !!fest;
-      const top = this.safeTop + 62 + (fest ? 26 : 0), bottom = this.LH - this.safeBottom - 62;
-      const rect = { x: 0, y: top, w: LW, h: bottom - top };
+      this.spring = this.springForce ?? !!(fest && fest.view.def.decor === 'spring');
+      const top = this.safeTop + 62 + (fest ? 26 : 0), bottom = this.wide ? this.LH : this.LH - this.safeBottom - 62;
+      const x0 = this.wide ? RAIL : 0;
+      const rect = { x: x0, y: top, w: LW - x0, h: bottom - top };
+      const scene = (fn: (r: Rect) => void): void => (this.wide && this.tab !== 'town' ? this.inColumn(ui, rect, fn) : fn(rect));
       switch (this.tab) {
-        case 'farm': drawFarm(this, ui, rect); break;
+        case 'farm': scene((r) => drawFarm(this, ui, r)); break;
         case 'town': drawTown(this, ui, rect); break;
-        case 'people': drawPeople(this, ui, rect); break;
-        case 'market': drawMarket(this, ui, rect); break;
-        case 'quest': drawQuest(this, ui, rect); break;
-        case 'more': drawMore(this, ui, rect); break;
+        case 'people': scene((r) => drawPeople(this, ui, r)); break;
+        case 'market': scene((r) => drawMarket(this, ui, r)); break;
+        case 'quest': scene((r) => drawQuest(this, ui, r)); break;
+        case 'more': scene((r) => drawMore(this, ui, r)); break;
       }
       weatherFx(ctx, LW, this.LH, st.weather, this.t);
       if (fest) festivalDecor(this, ui, fest, rect);

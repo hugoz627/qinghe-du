@@ -1,5 +1,6 @@
 import { renderBgm, renderSfx, toWav, type BgmId, type SfxId } from '../audio/synth';
 import type { KV } from '../core/session';
+import { setCanvasFactory } from '../ui/gfx/cache';
 import type { AudioOut, BgmName, Clip, Platform, PointerEvt, ScreenInfo, SfxName } from './types';
 
 class WxStorage implements KV {
@@ -74,6 +75,8 @@ class WxClip implements Clip {
 export function createWechatPlatform(): Platform {
   const canvas = wx.createCanvas();
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+  // 离屏缓存用的画布：微信里每次 wx.createCanvas() 都是一张离屏画布
+  setCanvasFactory((w, h) => { const c = wx.createCanvas(); c.width = w; c.height = h; return c as unknown as HTMLCanvasElement; });
   const info = () => (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync());
   const cbs: ((e: PointerEvt) => void)[] = [];
   const emit = (e: PointerEvt) => cbs.forEach((cb) => cb(e));

@@ -1,6 +1,8 @@
 // 即时模式 Canvas UI 工具：每帧重绘，按钮在绘制时检测点击。
 // 所有坐标是"逻辑像素"（宽度固定 390），由 App 统一缩放。
 
+import { INK, tone } from './gfx/pen';
+
 export const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","WenQuanYi Micro Hei",sans-serif';
 export const C = {
   paper: '#f4ecd8', paper2: '#eadfc4', ink: '#3b2f26', ink2: '#6b5a48', ink3: '#9a8a74',
@@ -142,7 +144,14 @@ export class Ui {
     const dis = !!st.disabled;
     const down = !dis && this.pressed(x, y, w, h);
     const fill = dis ? '#cfc6b0' : st.fill ?? C.green;
-    this.rrect(x, y + (down ? 1 : 0), w, h, st.radius ?? 8, fill, st.stroke);
+    const rad = st.radius ?? 9, off = down ? 2 : 0;
+    if (fill !== 'transparent') {
+      // 有厚度的按钮：底座(暗) + 面板(渐变) + 描边 + 顶部高光
+      this.rrect(x, y + 3, w, h - 1, rad, tone(fill.startsWith('#') ? fill : '#7a6a50', -0.38), INK, 2);
+      const g = this.ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, fill.startsWith('#') ? tone(fill, 0.22) : fill); g.addColorStop(1, fill);
+      this.rrect(x, y + off, w, h - 3, rad, g as unknown as string, INK, 2);
+      if (!dis) { this.ctx.strokeStyle = 'rgba(255,255,255,0.5)'; this.ctx.lineWidth = 1.5; this.ctx.beginPath(); this.ctx.moveTo(x + rad, y + off + 3.2); this.ctx.lineTo(x + w - rad, y + off + 3.2); this.ctx.stroke(); }
+    }
     const size = st.size ?? 15;
     if (st.sub) {
       this.text(label, x + w / 2, y + h / 2 - size * 0.5 - 2 + (down ? 1 : 0), { size, color: dis ? '#8a8270' : st.text ?? '#fff', align: 'center', base: 'middle', bold: st.bold ?? true, max: w - 8 });

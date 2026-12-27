@@ -1,5 +1,6 @@
 import { renderBgm, renderSfx, SAMPLE_RATE, type BgmId, type SfxId } from '../audio/synth';
 import type { KV } from '../core/session';
+import { setCanvasFactory } from '../ui/gfx/cache';
 import type { AudioOut, BgmName, Clip, Platform, PointerEvt, ScreenInfo, SfxName } from './types';
 
 class WebStorage implements KV {
@@ -94,6 +95,7 @@ class WebClip implements Clip {
 
 export function createWebPlatform(canvas: HTMLCanvasElement): Platform {
   const ctx = canvas.getContext('2d')!;
+  setCanvasFactory((w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
   const probe = document.createElement('div');
   probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
   document.body.appendChild(probe);

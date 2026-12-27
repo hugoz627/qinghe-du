@@ -1,0 +1,78 @@
+// 小镇下方（手机）/ 右侧（宽屏）的信息面板：选中建筑的小卡，或居民一览。
+import { BUILDING_BY_ID } from '../../core/data/buildings';
+import { RESIDENTS } from '../../core/data/residents';
+import { postName, residentAt } from '../../core/residents';
+import { activeAdjacency, openTownRows, tileRow } from '../../core/state';
+import { dateOf } from '../../core/calendar';
+import type { App } from '../app';
+import { blit, sprite } from '../gfx/cache';
+import { drawBuildingStatic, SPRITE_BOX } from '../gfx/buildings';
+import { INK, Pen } from '../gfx/pen';
+import { GOLD } from '../gfx/palette';
+import { drawPortrait } from '../gfx/people';
+import { C, type Rect, type Ui } from '../ui';
+import { openTile } from './town';
+import { paperPanel } from './widgets';
+
+export function drawSidePanel(app: App, ui: Ui, r: Rect): void {
+  const st = app.session!.state, c = ui.ctx, p = new Pen(c);
+  const wide = app.wide;
+  const px = r.x + (wide ? 4 : 6), py = r.y + (wide ? 8 : 4), pw = r.w - (wide ? 12 : 12), ph = r.h - (wide ? 16 : 8);
+  paperPanel(p, px, py, pw, ph, 16);
+  const ix = px + 14, iw = pw - 28;
+  let y = py + 14;
+  const i = app.sel.tile;
+  const b = i >= 0 ? st.buildings[i] : null;
+  const rows = openTownRows(st);
+  if (i >= 0 && tileRow(i) < rows) {
+    if (b) {
+      const def = BUILDING_BY_ID[b.id];
+      const season = dateOf(st.day).season;
+      const spr = sprite(`b:${b.id}:${b.level}:${season}:false`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, app.scale * app.dpr * 0.8, (pp) => drawBuildingStatic(pp, b.id, { L: b.level, season, festive: false }));
+      p.rect(ix, y, 86, 80, 12, p.vgrad(y, 80, '#dff0e0', '#b8d8a4'), INK, 2);
+      c.save(); c.beginPath(); c.rect(ix + 1, y + 1, 84, 78); c.clip();
+      blit(c, spr, ix + 43, y + 70, 0.62);
+      c.restore();
+      p.text(def.name, ix + 98, y + 12, 18, INK, undefined, 0, 'left', 900);
+      // 等级：五格小牌
+      for (let k = 0; k < 5; k++) p.rect(ix + 98 + k * 17, y + 28, 14, 9, 3, k < b.level ? p.vgrad(y + 28, 9, GOLD.hi, GOLD.mid) : '#d8ccae', INK, 1.6);
+      p.text(b.level ? `${b.level} 级` : '残垣', ix + 98 + 5 * 17 + 6, y + 33, 11, C.ink2, undefined, 0, 'left', 800);
+      const hs = residentAt(st, b.id);
+      if (def.post) p.text(hs ? '坐镇：' + (RESIDENTS.find((q) => q.id === hs)?.name ?? '') : '无人坐镇', ix + 98, y + 52, 12, hs ? C.greenD : C.red, undefined, 0, 'left', 800);
+      y += 90;
+      y += ui.para(b.level === 0 ? '一片废墟，修一修还能用。' : def.desc, ix, y, iw, { size: 12.5, lh: 18, color: C.ink2 }) + 4;
+      for (const t of activeAdjacency(st, i).slice(0, 2)) y += ui.para('· ' + t, ix, y, iw, { size: 11.5, lh: 16, color: C.greenD });
+      const bh = 40, by = Math.min(py + ph - bh - 14, Math.max(y + 6, py + ph - bh - 14));
+      if (ui.button('town:detail', b.level ? '升级 · 配方 · 坐镇' : '修复', ix, by, iw, bh, { fill: C.green, size: 15 })) openTile(app, i);
+    } else {
+      p.text('空地', ix, y + 10, 18, INK, undefined, 0, 'left', 900);
+      y += 30;
+      y += ui.para('这里可以盖房子。点下面的按钮，挑一样建。', ix, y, iw, { size: 12.5, lh: 18, color: C.ink2 });
+      if (ui.button('town:detail', '在此建造', ix, py + ph - 54, iw, 40, { fill: C.green, size: 15 })) openTile(app, i);
+    }
+    if (ui.button('town:desel', '收起', px + pw - 62, py + 8, 50, 22, { fill: C.ink3, size: 11 })) app.sel.tile = -1;
+    return;
+  }
+  // 居民一览
+  p.text('渡口人家', ix, y + 9, 15, INK, undefined, 0, 'left', 900);
+  p.text(app.buildMode ? '点空地选建造位置' : '点建筑看详情 · 右上角「建造」', px + pw - 14, y + 9, 10.5, C.ink3, undefined, 0, 'right', 700);
+  y += 26;
+  const folks = RESIDENTS.filter((q) => st.residents[q.id].present);
+  const cols = wide ? 2 : 4, cw = (iw - (cols - 1) * 8) / cols, chH = wide ? 74 : 74;
+  folks.forEach((q, k) => {
+    const x = ix + (k % cols) * (cw + 8), yy = y + Math.floor(k / cols) * (chH + 8);
+    if (yy + chH > py + ph - 6) return;
+    const rs = st.residents[q.id];
+    p.rect(x, yy, cw, chH, 12, p.vgrad(yy, chH, '#fff8e4', '#eadcb4'), INK, 2);
+    const s = wide ? 54 : 48;
+    c.save(); p.circle(x + (wide ? 34 : cw / 2), yy + (wide ? chH / 2 : 28), s / 2, '#cfe6d0', INK, 2); c.clip();
+    drawPortrait(p, q.id, (wide ? x + 34 : x + cw / 2) - s / 2, (wide ? yy + chH / 2 : yy + 28) - s / 2, s, 'calm', app.t);
+    c.restore();
+    p.circle(x + (wide ? 34 : cw / 2), yy + (wide ? chH / 2 : 28), s / 2, undefined, INK, 2);
+    const tx = wide ? x + 68 : x + cw / 2, al = wide ? 'left' : 'center';
+    p.text(q.name, tx, yy + (wide ? 22 : 60), wide ? 14 : 11.5, INK, undefined, 0, al, 900);
+    const post = rs.post ? postName(rs.post) : '歇着';
+    if (wide) p.text(post, tx, yy + 44, 11.5, rs.post ? C.greenD : C.ink3, undefined, 0, 'left', 700);
+    if (ui.hit('res:' + q.id, q.name, x, yy, cw, chH)) { app.tab = 'people'; app.sfx('tap'); }
+  });
+}

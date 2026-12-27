@@ -3,6 +3,7 @@
 type Ctx = CanvasRenderingContext2D;
 export type Paint = string | CanvasGradient;
 export const tau = Math.PI * 2;
+export const FONT_STACK = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 
 /** 描边色：带一点红的深褐，比纯黑柔和，和暖色底相配 */
 export const INK = '#46302a';
@@ -104,10 +105,11 @@ export class Pen {
   }
   /** 贴地投影：压扁的暗色椭圆 */
   shadow(x: number, y: number, rx: number, a = 0.26): void { this.oval(x, y, rx, rx * 0.26, `rgba(36,44,30,${a})`); }
+  measure(s: string, size: number, weight = 900): number { this.c.font = `${weight} ${size}px ${FONT_STACK}`; return this.c.measureText(s).width; }
   /** 带描边的字 */
   text(s: string, x: number, y: number, size: number, fill: Paint, line?: Paint, lw = 4, align: CanvasTextAlign = 'center', weight = 900): void {
     const c = this.c;
-    c.font = `${weight} ${size}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif`;
+    c.font = `${weight} ${size}px ${FONT_STACK}`;
     c.textAlign = align; c.textBaseline = 'middle';
     if (line) { c.lineWidth = lw; c.strokeStyle = line; c.strokeText(s, x, y); }
     c.fillStyle = fill; c.fillText(s, x, y);
