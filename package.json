@@ -1,0 +1,26 @@
+{
+  "name": "qinghe-du",
+  "version": "0.1.0",
+  "private": true,
+  "description": "青禾渡：原创古风种田经营小城游戏（网页 + 微信小游戏）",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build:web": "vite build",
+    "build:single": "node scripts/build-single.mjs",
+    "build:wechat": "node scripts/build-wechat.mjs",
+    "build": "npm run build:web && npm run build:single && npm run build:wechat",
+    "gen:lunar": "node scripts/gen-lunar-table.mjs",
+    "test:e2e": "playwright test",
+    "check": "npm run typecheck && npm test && npm run build && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^5.4.21",
+    "vitest": "^2.1.9"
+  }
+}
