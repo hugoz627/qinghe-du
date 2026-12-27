@@ -2,14 +2,14 @@
 import { TOWN_COLS, TOWN_ROWS } from '../../core/data/buildings';
 import { INK, Pen, rng, tone } from './pen';
 import { SEASON } from './palette';
-import { bamboo, bridge, cobble, cloud, fenceRun, flowers, grassTuft, hills, lampPost, mist, ripple, river, rock, sky, tree, well, type Env, reeds } from './landscape';
+import { bamboo, bridge, roadPath, cloud, fenceRun, flowers, grassTuft, hills, lampPost, mist, ripple, river, rock, sky, tree, well, type Env, reeds } from './landscape';
 
 export const PX = 76;         // 地块宽
-export const PY = 68;         // 地块高
+export const PY = 72;         // 地块高
 export const TOP = 92;        // 地块区域上沿（其上是远山与江面）
 export const MAP_W = TOWN_COLS * PX + 10;   // 基准宽度 390
 export const MAP_H = TOP + TOWN_ROWS * PY + 18;
-export const SPRITE_SCALE = 0.7;
+export const SPRITE_SCALE = 0.64;
 
 /** 地块 i 的中心偏移（地图坐标，gx0 为地块区左缘）；base 是建筑落脚点 */
 export function tileGeom(i: number, gx0: number): { cx: number; base: number; col: number; row: number } {
@@ -40,12 +40,18 @@ export function drawTownBg(p: Pen, W: number, H: number, e: Env): void {
   // 左侧水渠（从江面引下来）
   p.rect(6, 94, 18, H - 120, 6, p.vgrad(94, H, se.water[0], se.water[1]), INK, 2.6);
   p.seg(11, 100, 11, H - 40, 'rgba(255,255,255,0.35)', 2);
-  // 道路：每行屋前一条石板路 + 中央一条竖路
+  // 道路：每行屋前一条略带起伏的石板路 + 中央一条竖路（绕过水井）
   const pathY = (row: number) => TOP + row * PY + PY - 8;
-  for (let row = 0; row < TOWN_ROWS; row++) cobble(p, 28, pathY(row), W - 28 - gx0 * 0.4, 11, e, 100 + row);
-  cobble(p, gx0 + 3 * PX - 6, TOP + PY - 4, 12, H - TOP - PY - 14, e, 200);
+  const wob = (row: number, x: number) => Math.sin(x * 0.021 + row * 1.7) * 2.6;
+  for (let row = 0; row < TOWN_ROWS; row++) {
+    const pts: [number, number][] = [];
+    for (let x = 26; x <= W - 10; x += 38) pts.push([x, pathY(row) + 5 + wob(row, x)]);
+    roadPath(p, pts, 12, e, 100 + row);
+  }
+  const vx = gx0 + 3 * PX;
+  roadPath(p, [[vx - 4, TOP + 6], [vx + 3, TOP + PY * 1.5], [vx - 3, TOP + PY * 3], [vx + 4, TOP + PY * 4.5], [vx, H - 22]], 13, e, 200);
   // 小品：桥、井、石、灯、栅栏、竹
-  bridge(p, 2, pathY(2) + 10, 28);
+  bridge(p, 2, pathY(2) + 12, 28);
   well(p, gx0 + 3 * PX + 1, pathY(2) + 2, 0.85);
   lampPost(p, gx0 + 3 * PX - 20, pathY(1) + 8, 0.8, e.festive, 0);
   lampPost(p, gx0 + 3 * PX + 22, pathY(4) + 8, 0.8, e.festive, 0);

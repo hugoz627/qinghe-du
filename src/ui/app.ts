@@ -55,6 +55,9 @@ export class App {
   // 各界面的临时状态
   sel = { plot: -1, tile: -1, farmAll: false, marketTab: 0, questTab: 0, resident: '' as string };
   titleMsg = '';
+  /** 田里的飞行特效（收获飞入仓库）。由农田界面绘制。 */
+  flies: import('./gfx/farmscape').Fly[] = [];
+  barn: { x: number; y: number } | null = null; farmSB = 120; farmTop = 62;
   musicVol = 0.6; sfxVol = 0.8;
 
   constructor(plat: Platform) {

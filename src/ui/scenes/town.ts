@@ -84,6 +84,7 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
       if (open && b) {
         const L = b.level;
         const spr = sprite(`b:${b.id}:${L}:${env.season}:${env.festive}`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, px * SPRITE_SCALE, (pp) => drawBuildingStatic(pp, b.id, { L, season: env.season, festive: env.festive }));
+        p.oval(g.cx, g.base + 2, 44, 11, 'rgba(120,90,50,0.16)'); p.oval(g.cx, g.base + 1, 34, 7.5, 'rgba(235,215,160,0.35)');
         const sel = app.sel.tile === i;
         if (sel) { p.oval(g.cx, g.base + 2, 40, 12, 'rgba(255,214,90,0.5)', GOLD.mid, 2.4); }
         blit(c, spr, g.cx, g.base, SPRITE_SCALE);
@@ -101,7 +102,7 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
         else grassTuft(p, g.cx - 10, g.base - 10, env, i);
       }
       // 本行居民
-      if (col === TOWN_COLS - 1) for (const f of folks) if (f.row === row) drawFigure(p, f.id, f.x, f.y, 34, { pose: f.pose, t: app.t + f.x * 0.01, dir: f.dir, expr: 'calm' });
+      if (col === TOWN_COLS - 1) for (const f of folks) if (f.row === row) drawFigure(p, f.id, f.x, f.y, 40, { pose: f.pose, t: app.t + f.x * 0.01, dir: f.dir, expr: 'calm' });
     }
   }
   // 未开放的行：云雾锁住

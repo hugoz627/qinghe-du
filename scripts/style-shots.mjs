@@ -36,9 +36,10 @@ async function setup(page, o) {
     st.buildings.fill(null);
     const put = (i, id, L) => { st.buildings[i] = B(id, L); };
     // 5×6 地块：第 0 行
-    put(0, 'house', 5); put(1, 'granary', 3); put(2, 'dock', 5); put(3, 'market', 3); put(4, 'temple', 1);
-    put(5, 'house', 1); put(6, 'mill', 5); put(8, 'house', 3); put(9, 'granary', 1);
-    put(10, 'market', 1); put(12, 'temple', 3); put(14, 'mill', 1); put(7, 'granary', 5);
+    put(0, 'house', 5); put(2, 'dock', 5); put(4, 'market', 3);
+    put(6, 'granary', 3); put(8, 'mill', 5); put(5, 'house', 1); put(9, 'temple', 1);
+    put(11, 'house', 3); put(13, 'temple', 3); put(12, 'granary', 1); put(10, 'market', 1); put(16, 'mill', 1); put(17, 'granary', 5);
+    put(15, 'dock', 1); put(19, 'house', 2); put(21, 'market', 5);
     for (const r of Object.keys(st.residents)) { st.residents[r].present = true; st.residents[r].post = null; }
     st.residents.tianbo.post = 'farm'; st.residents.hantie.post = 'dock'; st.residents.qin.post = 'market'; st.residents.liu.post = 'mill';
     // 农田：3 种作物 × 4 阶段

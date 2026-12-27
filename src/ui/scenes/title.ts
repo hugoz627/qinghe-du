@@ -2,7 +2,12 @@ import { GAME_SUBTITLE, GAME_TITLE } from '../../core/brand';
 import { Session } from '../../core/session';
 import type { App } from '../app';
 import { LW } from '../app';
-import { drawLantern } from '../art';
+import { blit, sprite } from '../gfx/cache';
+import { drawFigure } from '../gfx/people';
+import { INK, Pen } from '../gfx/pen';
+import { drawTitleLive, drawTitleStatic, drawTitleWillow, titleGeom } from '../gfx/titleart';
+import { GOLD, WOOD } from '../gfx/palette';
+import { paperPanel } from './widgets';
 import { C, type Ui } from '../ui';
 import { confirmPopup, infoPopup } from './popup';
 
@@ -21,50 +26,80 @@ export async function importFlow(app: App): Promise<void> {
   }
 }
 
+/** 自制标题字样：木匾 + 描边渐变字 + 两束稻穗 + 布幡副题。 */
+function drawLogo(p: Pen, cx: number, y: number, scale: number, t: number): void {
+  p.at(cx, y, scale, () => {
+    const w = 262, h = 92;
+    // 悬挂绳
+    for (const sx of [-1, 1]) { p.seg(sx * 96, -22, sx * 96, 4, INK, 5); p.seg(sx * 96, -22, sx * 96, 4, '#c8a468', 2.4); }
+    p.rect(-w / 2 + 3, 6, w, h, 14, 'rgba(36,24,14,0.32)');
+    p.rect(-w / 2, 0, w, h, 14, p.vgrad(0, h, '#e6b074', '#b9733d', '#8a4f28'), INK, 3.4);
+    p.rect(-w / 2 + 6, 6, w - 12, h - 12, 10, p.vgrad(6, h - 12, '#f4dba4', '#e0b672'), INK, 2);
+    for (let i = 0; i < 5; i++) p.seg(-w / 2 + 14, 16 + i * 15, w / 2 - 14, 18 + i * 15, 'rgba(120,70,30,0.12)', 1.6);
+    for (const [nx, ny] of [[-w / 2 + 12, 12], [w / 2 - 12, 12], [-w / 2 + 12, h - 12], [w / 2 - 12, h - 12]]) { p.circle(nx, ny, 3, '#b8b0a0', INK, 1.4); }
+    // 字：粗描边 + 米色内描 + 青绿渐变
+    const c = p.c;
+    c.font = '900 66px "STKaiti","KaiTi","Kaiti SC","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineJoin = 'round'; c.lineWidth = 15; c.strokeStyle = INK; c.strokeText(GAME_TITLE, 0, h / 2 + 3);
+    c.lineWidth = 8; c.strokeStyle = '#fff4d0'; c.strokeText(GAME_TITLE, 0, h / 2 + 3);
+    c.fillStyle = p.vgrad(14, 66, '#9fdc5c', '#4b9a3c', '#2a6a38'); c.fillText(GAME_TITLE, 0, h / 2 + 3);
+    c.save(); c.globalCompositeOperation = 'source-atop'; c.restore();
+    p.seg(-62, 22, -40, 21, 'rgba(255,255,255,0.65)', 2.4);
+    // 稻穗
+    for (const sx of [-1, 1]) {
+      p.at(sx * (w / 2 + 2), h / 2 + 10, 1, () => {
+        p.path(`M0 ${h / 2} Q${sx * 6} 0 ${sx * 2} ${-h / 2 - 6}`, undefined, INK, 6); p.path(`M0 ${h / 2} Q${sx * 6} 0 ${sx * 2} ${-h / 2 - 6}`, undefined, '#5aa045', 3);
+        for (let i = 0; i < 5; i++) { const yy = -h / 2 + i * 15, sw = Math.sin(t * 1.6 + i) * 1.5; p.oval(sx * (7 + sw), yy, 4.4, 8.4, p.vgrad(yy - 8, 16, '#ffe27a', '#e8a838'), INK, 1.8, sx * 0.9); }
+      });
+    }
+    // 副题：布幡
+    const sw = 168, sy = h + 8;
+    p.path(`M${-sw / 2} ${sy} H${sw / 2} V${sy + 22} L${sw / 2 - 8} ${sy + 17} L${sw / 2 - 16} ${sy + 22} H${-sw / 2 + 16} L${-sw / 2 + 8} ${sy + 17} L${-sw / 2} ${sy + 22} Z`, p.vgrad(sy, 22, '#e9564a', '#b8301f'), INK, 2.4);
+    p.text(GAME_SUBTITLE, 0, sy + 9, 12.5, '#fff0c8', undefined, 0, 'center', 900);
+  });
+}
+
 export function drawTitle(app: App, ui: Ui): void {
-  const c = ui.ctx, t = app.t, H = app.LH;
-  // 远山、江、渡口小景
-  const g = c.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#dfe9dc'); g.addColorStop(0.55, '#f4ecd8'); g.addColorStop(1, '#d9c9a2');
-  c.fillStyle = g; c.fillRect(0, 0, LW, H);
-  c.fillStyle = 'rgba(120,150,130,0.35)'; c.beginPath(); c.moveTo(0, 250); c.quadraticCurveTo(80, 170, 160, 240); c.quadraticCurveTo(250, 150, 330, 230); c.quadraticCurveTo(370, 200, 390, 240); c.lineTo(390, 300); c.lineTo(0, 300); c.fill();
-  c.fillStyle = 'rgba(100,135,115,0.45)'; c.beginPath(); c.moveTo(0, 280); c.quadraticCurveTo(100, 220, 200, 275); c.quadraticCurveTo(300, 230, 390, 280); c.lineTo(390, 320); c.lineTo(0, 320); c.fill();
-  c.fillStyle = 'rgba(106,160,184,0.55)'; c.fillRect(0, 300, LW, 40);
-  c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 1.2; c.beginPath();
-  for (let i = 0; i < 7; i++) { const x = ((i * 61 + t * 12) % 420) - 15; c.moveTo(x, 312 + (i % 3) * 8); c.lineTo(x + 18, 312 + (i % 3) * 8); }
-  c.stroke();
-  // 小舟
-  const bx = 90 + Math.sin(t * 0.4) * 10, by = 318 + Math.sin(t * 1.3) * 1.5;
-  c.fillStyle = '#5a4634'; c.beginPath(); c.moveTo(bx - 22, by); c.lineTo(bx + 22, by); c.lineTo(bx + 14, by + 8); c.lineTo(bx - 14, by + 8); c.fill();
-  c.fillStyle = '#d9cdb0'; c.fillRect(bx - 1, by - 24, 2, 24); c.beginPath(); c.moveTo(bx + 1, by - 24); c.lineTo(bx + 15, by - 8); c.lineTo(bx + 1, by - 8); c.fill();
-  // 标题
-  ui.text(GAME_TITLE, LW / 2, 74 + app.safeTop, { size: 64, bold: true, align: 'center', color: '#2f3d2a' });
-  ui.text(GAME_SUBTITLE, LW / 2, 150 + app.safeTop, { size: 15, align: 'center', color: C.ink2 });
-  drawLantern(c, 40, 60 + app.safeTop, 22, t); drawLantern(c, LW - 40, 60 + app.safeTop, 22, t + 1);
+  const c = ui.ctx, t = app.t, H = app.LH, W = LW;
+  const p = new Pen(c);
+  const g = titleGeom(W, H);
+  const px = app.scale * app.dpr;
+  blit(c, sprite(`title:${Math.round(W)}x${Math.round(H)}`, W, H, 0, 0, px, (pp) => drawTitleStatic(pp, g)), 0, 0);
+  const boatAt = drawTitleLive(p, g, t);
+  // 人物：陆归舟立在船上撑篙，阿拾在岸边提着竹篓，主角站在岸上
+  const big = W > 600 ? 1.15 : 1;
+  drawFigure(p, 'lugui', boatAt.bx + 6, boatAt.by - 2, 74 * big, { pose: 'work', t, dir: -1, expr: 'calm', seed: 3 });
+  const hero = Math.round(150 * big), by = g.bank + 12 + (W > 600 ? 0 : 0);
+  drawFigure(p, 'ashi', W * (W > 600 ? 0.36 : 0.44), by - 2, hero * 0.72, { pose: 'idle', t, dir: -1, expr: 'calm', seed: 1 });
+  drawFigure(p, 'guanshi', W * (W > 600 ? 0.45 : 0.64), by, hero, { pose: 'idle', t, dir: -1, expr: 'calm', seed: 5 });
+  drawTitleWillow(p, g, t);
+  drawLogo(p, W / 2, 34 + app.safeTop, W > 600 ? 1.3 : 1.12, t);
 
   const hasF = Session.hasSave('formal', app.plat.storage), hasT = Session.hasSave('trial', app.plat.storage);
-  const y0 = Math.max(350, H * 0.45);
-  const cw = 170, gap = 12, x0 = (LW - cw * 2 - gap) / 2;
-  // 正式
-  ui.rrect(x0, y0, cw, 222, 12, 'rgba(255,250,240,0.92)', C.line);
-  ui.text('正式', x0 + cw / 2, y0 + 12, { size: 20, bold: true, align: 'center', color: C.greenD });
-  ui.para('从一座荒废的渡口开始。五章主线，离线收益有上限，存档独立。', x0 + 12, y0 + 44, cw - 24, { size: 12.5, lh: 18, color: C.ink2 });
-  if (hasF && ui.button('title:cont-formal', '继续', x0 + 12, y0 + 122, cw - 24, 40, { fill: C.green })) app.startGame('formal', false);
-  if (ui.button('title:new-formal', hasF ? '重新开始' : '开始游戏', x0 + 12, y0 + (hasF ? 170 : 122), cw - 24, 40, { fill: hasF ? C.ink3 : C.green })) {
+  const cw = 172, gap = 12, ch = 196, x0 = W > 600 ? W - cw * 2 - gap - 70 : (W - cw * 2 - gap) / 2;
+  const y0 = H - ch - 62;
+  const card = (x: number, name: string, desc: string, col: string) => {
+    paperPanel(p, x, y0, cw, ch, 16);
+    p.rect(x + 4, y0 + 4, cw - 8, 30, 12, p.vgrad(y0 + 4, 30, tone2(col, 0.2), col), INK, 1.8);
+    p.text(name, x + cw / 2, y0 + 20, 17, '#fff6dc', INK, 3.4, 'center', 900);
+    ui.para(desc, x + 12, y0 + 42, cw - 24, { size: 12, lh: 17, color: C.ink2 });
+  };
+  card(x0, '正式', '从一座荒废的渡口开始。五章主线，离线收益有上限。', '#5d8a4a');
+  if (hasF && ui.button('title:cont-formal', '继续', x0 + 12, y0 + 100, cw - 24, 40, { fill: C.green })) app.startGame('formal', false);
+  if (ui.button('title:new-formal', hasF ? '重新开始' : '开始游戏', x0 + 12, y0 + (hasF ? 146 : 124), cw - 24, 40, { fill: hasF ? C.ink3 : C.green })) {
     if (hasF) confirmPopup(app, '覆盖正式存档？', '重新开始会覆盖现有的正式存档，无法恢复。如果想留着，请先在"更多"里导出。', '覆盖并重来', () => app.startGame('formal', true));
     else app.startGame('formal', true);
   }
-  // 体验
   const x1 = x0 + cw + gap;
-  ui.rrect(x1, y0, cw, 222, 12, 'rgba(255,246,230,0.92)', C.orange);
-  ui.text('体验', x1 + cw / 2, y0 + 12, { size: 20, bold: true, align: 'center', color: C.orange });
-  ui.para('资源无限，建造即成，倍速、跳季节、一键满级，随时触发事件与春节。不影响正式存档。', x1 + 12, y0 + 44, cw - 24, { size: 12.5, lh: 18, color: C.ink2 });
-  if (hasT && ui.button('title:cont-trial', '继续体验', x1 + 12, y0 + 122, cw - 24, 40, { fill: C.orange })) app.startGame('trial', false);
-  if (ui.button('title:new-trial', hasT ? '新的体验' : '进入体验', x1 + 12, y0 + (hasT ? 170 : 122), cw - 24, 40, { fill: hasT ? C.ink3 : C.orange })) {
+  card(x1, '体验', '资源无限，建造即成，可跳季节、触发春节。不影响正式存档。', '#e0802a');
+  if (hasT && ui.button('title:cont-trial', '继续体验', x1 + 12, y0 + 100, cw - 24, 40, { fill: C.orange })) app.startGame('trial', false);
+  if (ui.button('title:new-trial', hasT ? '新的体验' : '进入体验', x1 + 12, y0 + (hasT ? 146 : 124), cw - 24, 40, { fill: hasT ? C.ink3 : C.orange })) {
     if (hasT) confirmPopup(app, '覆盖体验存档？', '会覆盖体验存档（不影响正式存档）。', '覆盖并重来', () => app.startGame('trial', true));
     else app.startGame('trial', true);
   }
-  if (ui.button('title:import', '导入存档', x0, y0 + 232, cw, 36, { fill: C.ink2, size: 14 })) void importFlow(app);
-  if (ui.button('title:about', '关于', x1, y0 + 232, cw, 36, { fill: C.ink2, size: 14 })) infoPopup(app, '关于', `${GAME_TITLE}是一款原创的古风种田经营小游戏：人物、剧情、美术、音乐都是为它单独创作的，画面由代码绘制，音乐音效由程序合成。\n\n没有充值、没有广告、没有抽卡。`);
-  if (app.titleMsg) ui.text(app.titleMsg, LW / 2, y0 + 276, { size: 12, color: C.red, align: 'center' });
+  if (ui.button('title:import', '导入存档', x0, y0 + ch + 10, cw, 36, { fill: '#8a6a48', size: 14 })) void importFlow(app);
+  if (ui.button('title:about', '关于', x1, y0 + ch + 10, cw, 36, { fill: '#8a6a48', size: 14 })) infoPopup(app, '关于', `${GAME_TITLE}是一款原创的古风种田经营小游戏：人物、剧情、美术、音乐都是为它单独创作的，画面由代码绘制，音乐音效由程序合成。\n\n没有充值、没有广告、没有抽卡。`);
+  if (app.titleMsg) p.text(app.titleMsg, W / 2, y0 + ch + 58, 12, '#ffd0c0', INK, 3, 'center', 900);
+  void GOLD; void WOOD;
 }
+import { tone as tone2 } from '../gfx/pen';

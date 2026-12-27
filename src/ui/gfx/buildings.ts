@@ -421,7 +421,7 @@ function wheel(p: Pen, cx: number, cy: number, R: number, a: number): void {
   }
   p.circle(cx, cy, 2.2, GOLD.hi, INK, 1.2);
 }
-function boat(p: Pen, x: number, y: number, s: number, big: boolean): void {
+export function boat(p: Pen, x: number, y: number, s: number, big: boolean): void {
   p.at(x, y, s, () => {
     p.oval(0, 6, 30, 5, 'rgba(255,255,255,0.35)');
     p.path('M-30 -2 Q-26 10 -10 11 H12 Q28 10 34 -6 Q16 2 -4 1 Q-22 1 -30 -2 Z', p.vgrad(-6, 18, '#d8975a', '#9a5a2c'), INK, 2.8);

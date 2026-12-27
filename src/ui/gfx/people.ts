@@ -14,10 +14,10 @@ interface Look {
   H: number; sw: number; hw: number; stoop: number; hs: number;     // 身高系数、肩半宽、腰/下摆半宽、驼背、头大小
   face: Face; eye: 'almond' | 'narrow' | 'round' | 'tired' | 'sharp'; eyeGap: number; eyeW: number;
   brow: number; browTilt: number; browCol?: string; nose: number; mouthW: number;
-  hairStyle: 'elder' | 'buns' | 'band' | 'hat' | 'bun' | 'pony' | 'cap';
+  hairStyle: 'elder' | 'buns' | 'band' | 'hat' | 'bun' | 'pony' | 'cap' | 'futou';
   garb: 'short' | 'long' | 'jacket';
   beard?: 'goatee' | 'long' | 'stubble'; wrinkles?: number; bags?: boolean; scar?: boolean; freckles?: boolean; limp?: boolean; bare?: boolean; patch?: boolean;
-  prop: 'hoe' | 'basket' | 'hammer' | 'pole' | 'jar' | 'abacus' | 'book';
+  prop: 'hoe' | 'basket' | 'hammer' | 'pole' | 'jar' | 'abacus' | 'book' | 'scroll';
   bg: [string, string];   // 头像底色
 }
 export const LOOKS: Record<string, Look> = {
@@ -49,6 +49,10 @@ export const LOOKS: Record<string, Look> = {
   shen: { age: 31, skin: ['#f1d9bd', '#d3ae8a'], hair: '#252030', robe: ['#7385ad', '#4f618a'], trim: '#e8e4f0', pants: '#4a5d86', sash: '#3a4a70', shoe: '#2c2c34',
     H: 1.03, sw: 14, hw: 14.5, stoop: 3.5, hs: 0.95, face: { w: 13.2, top: 18, jaw: 9.6, chin: 21.5, flat: 0.15 }, eye: 'tired', eyeGap: 6.4, eyeW: 3.3,
     brow: 2, browTilt: -0.08, nose: 1.3, mouthW: 3.2, hairStyle: 'cap', garb: 'long', bags: true, wrinkles: 1, prop: 'book', bg: ['#e2e4f0', '#b4b9d8'] },
+  // 管事（主角）：郡府新派来的渡口管事。青碧官衫、幞头，一纸文书、一把旧钥匙。
+  guanshi: { age: 28, skin: ['#f3d6b8', '#d6ad88'], hair: '#26202a', robe: ['#4a9a8e', '#2c6c6a'], trim: '#f4ead0', pants: '#2f4a4c', sash: '#b8402e', shoe: '#2a2428',
+    H: 1.04, sw: 15.5, hw: 14.5, stoop: 0, hs: 0.96, face: { w: 14.6, top: 17, jaw: 10.6, chin: 19.8, flat: 0.35 }, eye: 'almond', eyeGap: 6.6, eyeW: 3.6,
+    brow: 2.8, browTilt: 0.12, nose: 1.2, mouthW: 3.6, hairStyle: 'futou', garb: 'long', prop: 'scroll', bg: ['#d6ece6', '#9cccc2'] },
 };
 
 export interface FigOpts { pose: Pose; t: number; dir: number; expr?: Expr; prop?: boolean; seed?: number }
@@ -68,7 +72,7 @@ export function drawPortrait(p: Pen, id: string, x: number, y: number, size: num
   const look = LOOKS[id] ?? LOOKS.tianbo;
   const rig = rigOf(look, { pose: 'idle', t, dir: 1 }, false);
   const T = look.face.top * look.hs;
-  const ex = look.hairStyle === 'hat' ? T * 0.95 : look.hairStyle === 'cap' ? T * 0.6 + 3 : look.hairStyle === 'bun' ? 17 : look.hairStyle === 'buns' ? 10 : 8;
+  const ex = look.hairStyle === 'hat' ? T * 0.95 : look.hairStyle === 'cap' ? T * 0.6 + 3 : look.hairStyle === 'futou' ? T * 0.72 + 3 : look.hairStyle === 'bun' ? 17 : look.hairStyle === 'buns' ? 10 : 8;
   const bottom = rig.ny + 30, top = rig.hy - T - ex;
   const s = Math.min((size * 0.9) / (2 * look.sw + 10), (size * 1.06) / (bottom - top));
   p.at(x + size / 2, y + size, s, () => { p.c.translate(0, -bottom); body(p, look, { pose: 'idle', t, dir: 1, expr, prop: true }, 1 / s * 0.9, true); });
@@ -232,7 +236,7 @@ function handTargets(L: Look, o: FigOpts, R: Rig, ph: number, bust: boolean, ny:
   let l: V = { x: -sw - 3 - (walk ? s1 * 2 : 0), y: ny + 30 * L.H + (walk ? s1 * 6 : 0) }, r: V = { x: sw + 3 + (walk ? s1 * 2 : 0), y: ny + 30 * L.H - (walk ? s1 * 6 : 0) };
   let front = false, grip = { x: sw + 8, y: ny + 20 }, ang = 0.1;
   const k = (a: number) => a * L.H;
-  const prop = L.prop;
+  const prop = L.prop === 'scroll' ? 'book' : L.prop;
   if (bust) {
     // 胸像：双手在胸前拿着各自的东西
     switch (prop) {
@@ -332,6 +336,11 @@ function drawProp(p: Pen, L: Look, h: Hands, o: FigOpts, U: number, ph: number, 
       const g = h.grip;
       p.at(g.x, g.y - (bust ? 1 : 3), bust ? 1.35 : 1.05, () => { p.rect(-14, -7, 28, 15, 2, p.vgrad(-7, 15, '#c48a50', WOOD.lo), INK, lw(2.2)); p.rect(-12.2, -5.2, 24.4, 11.4, 1, '#e6c188'); p.seg(-12, 0.4, 12, 0.4, INK, lw(1.2));
         for (const x of [-9, -4.5, 0, 4.5, 9]) { p.seg(x, -5, x, 6, 'rgba(70,40,20,0.75)', lw(0.9)); p.circle(x, -2.6, 1.9, GOLD.mid, INK, lw(1)); p.circle(x + (x > 0 ? -0.4 : 0.4), 3, 1.9, GOLD.hi, INK, lw(1)); } });
+      break;
+    }
+    case 'scroll': {
+      const g = h.grip;
+      p.at(g.x, g.y - 1, bust ? 1.3 : 1, () => { p.rect(-13, -5, 26, 10, 5, p.vgrad(-5, 10, '#fbf3dc', '#d8c694'), INK, lw(2)); p.circle(-13, 0, 5, '#efe2bc', INK, lw(1.8)); p.circle(-13, 0, 2, '#b89b62'); p.seg(3, -5, 3, 5, '#c8402e', lw(2.4)); p.circle(15, 7, 2, GOLD.mid, INK, lw(1)); p.seg(15, 7, 15, 12, '#b8402e', lw(1.4)); });
       break;
     }
     case 'book': {
@@ -502,6 +511,14 @@ function hairFront(p: Pen, L: Look, lwh: (n: number) => number, ph: number, expr
       cap(0.18, 1.3);
       p.path(`M${-W * 0.1} ${-T * 0.78} Q${W * 0.05} ${-T * 0.5} ${W * 0.3} ${-T * 0.3} L${W * 0.46} ${-T * 0.5} Q${W * 0.3} ${-T * 0.7} ${W * 0.1} ${-T * 0.88} Z`, hc, INK, lwh(1.4));
       p.path(`M${W * 0.98} ${-T * 0.6} Q${W + 3} ${-T * 0.78} ${W + 1} ${-T * 1.05} L${W - 2.8} ${-T * 1.0} Z`, '#e6b43c', INK, lwh(1.6));
+      break;
+    }
+    case 'futou': { // 管事：幞头（软脚，后垂两翅）
+      cap(0.2, 1.0);
+      for (const sg of [-1, 1]) p.path(`M${sg * (W - 1)} ${-T * 0.9} Q${sg * (W + 10)} ${-T * 1.0 + Math.sin(ph) * 1.2} ${sg * (W + 11)} ${-T * 0.5} Q${sg * (W + 5)} ${-T * 0.62} ${sg * (W - 1)} ${-T * 0.56} Z`, '#2a2430', INK, lwh(1.8));
+      p.path(`M${-W - 1.4} ${-T * 0.4} Q${-W - 2.4} ${-T * 1.62} 0 ${-T * 1.7} Q${W + 2.4} ${-T * 1.62} ${W + 1.4} ${-T * 0.4} Q0 ${-T * 0.76} ${-W - 1.4} ${-T * 0.4} Z`, p.vgrad(-T * 1.7, T * 1.3, '#4a4258', '#241e2c'), INK, lwh(2.6));
+      p.path(`M${-W * 0.6} ${-T * 1.4} Q${-W * 0.1} ${-T * 1.62} ${W * 0.4} ${-T * 1.5}`, undefined, 'rgba(255,255,255,0.3)', lwh(1.6));
+      p.seg(-W - 0.4, -T * 0.52, W + 0.4, -T * 0.52, '#d8b24a', lwh(1.6));
       break;
     }
     case 'cap': { // 沈砚秋：方巾，两条垂带，鬓边碎发

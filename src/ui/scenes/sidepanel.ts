@@ -4,12 +4,13 @@ import { RESIDENTS } from '../../core/data/residents';
 import { postName, residentAt } from '../../core/residents';
 import { activeAdjacency, openTownRows, tileRow } from '../../core/state';
 import { dateOf } from '../../core/calendar';
+import { isRipe } from '../../core/farm';
 import type { App } from '../app';
 import { blit, sprite } from '../gfx/cache';
 import { drawBuildingStatic, SPRITE_BOX } from '../gfx/buildings';
 import { INK, Pen } from '../gfx/pen';
 import { GOLD } from '../gfx/palette';
-import { drawPortrait } from '../gfx/people';
+import { drawPortraitCard } from '../gfx/people';
 import { C, type Rect, type Ui } from '../ui';
 import { openTile } from './town';
 import { paperPanel } from './widgets';
@@ -58,21 +59,39 @@ export function drawSidePanel(app: App, ui: Ui, r: Rect): void {
   p.text(app.buildMode ? '点空地选建造位置' : '点建筑看详情 · 右上角「建造」', px + pw - 14, y + 9, 10.5, C.ink3, undefined, 0, 'right', 700);
   y += 26;
   const folks = RESIDENTS.filter((q) => st.residents[q.id].present);
-  const cols = wide ? 2 : 4, cw = (iw - (cols - 1) * 8) / cols, chH = wide ? 74 : 74;
+  if (wide) {
+    const cols = 2, cw = (iw - 8) / cols, chH = 76;
+    folks.forEach((q, k) => {
+      const x = ix + (k % cols) * (cw + 8), yy = y + Math.floor(k / cols) * (chH + 8);
+      if (yy + chH > py + ph - 6) return;
+      const rs = st.residents[q.id];
+      p.rect(x, yy, cw, chH, 12, p.vgrad(yy, chH, '#fff8e4', '#eadcb4'), INK, 2);
+      drawPortraitCard(p, q.id, x + 8, yy + 11, 56, 'calm', app.t);
+      p.text(q.name, x + 74, yy + 24, 15, INK, undefined, 0, 'left', 900);
+      p.text(rs.post ? postName(rs.post) : '歇着', x + 74, yy + 46, 12, rs.post ? C.greenD : C.ink3, undefined, 0, 'left', 700);
+      p.text(`${q.title} · ${rs.level} 级`, x + 74, yy + 62, 10.5, C.ink3, undefined, 0, 'left', 600);
+      if (ui.hit('res:' + q.id, q.name, x, yy, cw, chH)) { app.tab = 'people'; app.sfx('tap'); }
+    });
+    return;
+  }
+  const n = folks.length, gap = 4, cw = (iw - (n - 1) * gap) / n;
   folks.forEach((q, k) => {
-    const x = ix + (k % cols) * (cw + 8), yy = y + Math.floor(k / cols) * (chH + 8);
-    if (yy + chH > py + ph - 6) return;
+    const x = ix + k * (cw + gap), yy = y + 8;
+    drawPortraitCard(p, q.id, x, yy, cw, 'calm', app.t);
+    p.text(q.name.length > 3 ? q.name.slice(0, 3) : q.name, x + cw / 2, yy + cw + 12, 11, INK, undefined, 0, 'center', 900);
     const rs = st.residents[q.id];
-    p.rect(x, yy, cw, chH, 12, p.vgrad(yy, chH, '#fff8e4', '#eadcb4'), INK, 2);
-    const s = wide ? 54 : 48;
-    c.save(); p.circle(x + (wide ? 34 : cw / 2), yy + (wide ? chH / 2 : 28), s / 2, '#cfe6d0', INK, 2); c.clip();
-    drawPortrait(p, q.id, (wide ? x + 34 : x + cw / 2) - s / 2, (wide ? yy + chH / 2 : yy + 28) - s / 2, s, 'calm', app.t);
-    c.restore();
-    p.circle(x + (wide ? 34 : cw / 2), yy + (wide ? chH / 2 : 28), s / 2, undefined, INK, 2);
-    const tx = wide ? x + 68 : x + cw / 2, al = wide ? 'left' : 'center';
-    p.text(q.name, tx, yy + (wide ? 22 : 60), wide ? 14 : 11.5, INK, undefined, 0, al, 900);
-    const post = rs.post ? postName(rs.post) : '歇着';
-    if (wide) p.text(post, tx, yy + 44, 11.5, rs.post ? C.greenD : C.ink3, undefined, 0, 'left', 700);
-    if (ui.hit('res:' + q.id, q.name, x, yy, cw, chH)) { app.tab = 'people'; app.sfx('tap'); }
+    p.text(rs.post ? postName(rs.post) : '歇着', x + cw / 2, yy + cw + 26, 9.5, rs.post ? C.greenD : C.ink3, undefined, 0, 'center', 700);
+    if (ui.hit('res:' + q.id, q.name, x, yy - 6, cw, cw + 40)) { app.tab = 'people'; app.sfx('tap'); }
+  });
+  // 镇上待办：一眼看出该干什么
+  const ripe = st.plots.filter((q) => q.cleared && isRipe(q)).length;
+  const need = st.buildings.filter((b, k) => b && b.level > 0 && tileRow(k) < rows && BUILDING_BY_ID[b.id].post && b.id !== 'house' && !residentAt(st, b.id)).length;
+  const chips: [string, string, boolean][] = [[ripe ? `${ripe} 块田熟了` : '田里还没熟', 'farm', ripe > 0], [need ? `${need} 处缺人手` : '各处有人', 'people', need > 0]];
+  chips.forEach(([txt, tab, hot], k) => {
+    const cw2 = (iw - 8) / 2, x = ix + k * (cw2 + 8), yy = py + ph - 40;
+    p.rect(x, yy, cw2, 28, 14, hot ? p.vgrad(yy, 28, '#ffe9a8', '#f2c75c') : p.vgrad(yy, 28, '#f6ecd0', '#e4d6aa'), INK, 2);
+    p.circle(x + 15, yy + 14, 5, hot ? '#e8402a' : '#9bbf88', INK, 1.6);
+    p.text(txt, x + 28, yy + 14.5, 12.5, INK, undefined, 0, 'left', 900);
+    if (ui.hit('todo:' + tab, txt, x, yy, cw2, 28)) { app.tab = tab as 'farm' | 'people'; app.sfx('tap'); }
   });
 }

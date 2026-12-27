@@ -148,6 +148,29 @@ export function cobble(p: Pen, x: number, y: number, w: number, h: number, e: En
     }
   }
 }
+/** 石板路：沿折线画一条带描边的路，边缘有碎石，路面有石缝。pts 为路中线折点（平滑）。 */
+export function roadPath(p: Pen, pts: [number, number][], width: number, e: Env, seed: number): void {
+  const se = SEASON[e.season], r = rng(seed);
+  const base = e.festive ? '#b8a890' : e.season === 3 ? '#eceae4' : se.path;
+  const d = pts.map((q, i) => (i === 0 ? `M${q[0]} ${q[1]}` : i === 1 ? `L${q[0]} ${q[1]}` : `L${q[0]} ${q[1]}`)).join(' ');
+  const sm = smooth(pts);
+  p.line(sm, INK, width + 5); p.line(sm, tone(base, -0.16), width + 1.6); p.line(sm, base, width - 2);
+  p.line(sm, tone(base, 0.14), width - 7);
+  // 石缝与碎石
+  const seg = sampleSmooth(pts, 12);
+  for (let i = 0; i < seg.length; i++) { const [x, y] = seg[i]; p.seg(x - 1, y - width * 0.3 + (r() - 0.5) * 3, x + 3, y - width * 0.3 + 4 + (r() - 0.5) * 3, 'rgba(110,80,50,0.3)', 1.1); if (r() < 0.5) p.seg(x + 2, y + width * 0.1, x + 4, y + width * 0.1 + 3, 'rgba(110,80,50,0.3)', 1); }
+  void d;
+}
+function smooth(pts: [number, number][]): string {
+  let s = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) { const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2; s += ` Q${pts[i][0]} ${pts[i][1]} ${mx} ${my}`; }
+  const l = pts[pts.length - 1]; return s + ` L${l[0]} ${l[1]}`;
+}
+function sampleSmooth(pts: [number, number][], step: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let k = 0; k < n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+  return out;
+}
 export function fenceRun(p: Pen, x: number, y: number, w: number, e: Env): void {
   const c = e.season === 3 ? '#e6e0d0' : '#c08a52';
   p.seg(x, y - 9, x + w, y - 9, INK, 6); p.seg(x, y - 9, x + w, y - 9, c, 3);

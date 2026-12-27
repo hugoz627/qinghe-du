@@ -10,86 +10,128 @@ import { farmers } from '../../core/residents';
 import { buildingLevel, itemCount } from '../../core/state';
 import type { App } from '../app';
 import { LW } from '../app';
-import { drawBuilding, drawCrop, drawDrop, drawFence, drawFlowers, drawGrassTuft, drawHills, drawSoil, drawTree, drawWalker } from '../art';
+import { blit, sprite } from '../gfx/cache';
+import { drawBuildingAnim, drawBuildingStatic, SPRITE_BOX } from '../gfx/buildings';
+import { CROP_BOX, cropStage, drawCropStatic } from '../gfx/crops';
+import { drawField, drawWild, FIELD } from '../gfx/field';
+import { drawCanal, drawFarmBg, drawFarmLive, drawFly, drop, glint } from '../gfx/farmscape';
+import { drawFigure } from '../gfx/people';
+import { INK, Pen } from '../gfx/pen';
+import { GOLD } from '../gfx/palette';
 import { C, type Rect, type Ui } from '../ui';
 import { drawBriefing } from './briefing';
+import { paperPanel } from './widgets';
+import { townEnv } from './town';
 
 const CELL = 56, GAP = 3;
 const FAM: Record<string, string> = { grain: '谷', veg: '菜', legume: '豆', melon: '瓜', fiber: '麻', leaf: '茶', herb: '药' };
+/** 每块田里栽几株、栽在哪（相对格中心，后排在前）。 */
+const SPOTS: Record<number, [number, number, number][]> = {
+  3: [[0, -6, 0.7], [-14, 8, 0.74], [14, 8, 0.74]],
+  2: [[-12, 4, 0.82], [12, 8, 0.84]],
+};
+const SPOT_COUNT: Record<string, number> = { gua: 2, ma: 3, ai: 3, cha: 2 };
 
 function scenery(app: App, ui: Ui, x: number, y: number, w: number, h: number): void {
   const st = app.session!.state, c = ui.ctx;
-  const season = dateOf(st.day).season;
-  drawHills(c, x, y, w, h, season);
-  // 地面
-  c.fillStyle = ['#a9c58a', '#8fbb6a', '#c9a86a', '#dfe3e0'][season]; c.fillRect(x, y + h - 14, w, 14);
-  // 农舍 + 树
-  drawBuilding(c, x + 14, y + h - 62, 56, 'house', Math.min(3, buildingLevel(st, 'house') + 1), '#b88c5a', app.t);
-  drawTree(c, x + 92, y + h - 10, 34, season, 1, app.t);
-  drawTree(c, x + w - 80, y + h - 8, 30, season, 4, app.t);
-  drawTree(c, x + w - 44, y + h - 12, 38, season, 7, app.t);
-  drawFence(c, x + 110, y + h - 4, w - 210, '#8a6a48');
-  for (let i = 0; i < 6; i++) { drawGrassTuft(c, x + 120 + i * 33, y + h - 8, season, i); if (i % 2 === 0) drawFlowers(c, x + 130 + i * 33, y + h - 6, season, i); }
-  // 炊烟
-  if (st.pop > 0) { c.strokeStyle = 'rgba(150,150,150,0.5)'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 60, y + h - 62); c.bezierCurveTo(x + 66, y + h - 74, x + 54, y + h - 84, x + 64 + Math.sin(app.t) * 4, y + h - 96); c.stroke(); }
+  const env = townEnv(app);
+  const px = app.scale * app.dpr;
+  c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip();
+  const p = new Pen(c);
+  blit(c, sprite(`farmbg:${env.season}:${env.festive}:${Math.round(w)}x${h}`, w, h, 0, 0, px, (pp) => drawFarmBg(pp, w, h, env)), 0, 0);
+  drawFarmLive(p, w, h, env, app.t);
+  const base = h - 14;
+  // 农舍（随住宅等级）与粮仓
+  const hl = Math.max(1, buildingLevel(st, 'house')), gl = Math.max(1, buildingLevel(st, 'granary'));
+  const hs = sprite(`b:house:${hl}:${env.season}:${env.festive}`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, px * 0.7, (pp) => drawBuildingStatic(pp, 'house', { L: hl, season: env.season, festive: env.festive }));
+  blit(c, hs, 58, base + 4, 0.7);
+  p.at(58, base + 4, 0.7, () => drawBuildingAnim(p, 'house', { L: hl, season: env.season, festive: env.festive }, app.t));
+  const gs = sprite(`b:granary:${gl}:${env.season}:${env.festive}`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, px * 0.7, (pp) => drawBuildingStatic(pp, 'granary', { L: gl, season: env.season, festive: env.festive }));
+  blit(c, gs, w - 64, base + 4, 0.7);
+  app.barn = { x: w - 64 + x, y: y + base - 14 };
   // 下田的人在田埂上来回走动
   const fs = farmers(st);
   const present = RESIDENTS.filter((r) => st.residents[r.id].present);
   present.forEach((r, i) => {
     const working = fs.includes(r.id);
-    const speed = working ? 22 : 9;
-    const span = w - 140;
-    const ph = (app.t * speed + i * 83) % (span * 2);
-    const px = x + 80 + (ph < span ? ph : span * 2 - ph);
-    const dir = ph < span ? 1 : -1;
-    drawWalker(c, px, y + h + (working ? 0 : -3) - (working ? 6 : 3), 15, r.look, app.t + i, dir, working);
+    const span = w - 200, ph = (app.t * (working ? 16 : 7) + i * 83) % (span * 2);
+    const fx = 110 + (ph < span ? ph : span * 2 - ph), dir = ph < span ? 1 : -1;
+    drawFigure(p, r.id, fx, base + 10 + (i % 3) * 1.5, 40, { pose: working ? 'work' : 'walk', t: app.t + i, dir, expr: 'calm', seed: i });
   });
+  c.restore();
 }
 
 export function drawFarm(app: App, ui: Ui, r: Rect): void {
   const st = app.session!.state;
   const d = dateOf(st.day);
+  const env = townEnv(app);
   const gw = FARM_COLS * CELL + (FARM_COLS - 1) * GAP;
   const gh = FARM_ROWS * CELL + (FARM_ROWS - 1) * GAP;
-  const SB = Math.max(70, Math.min(110, r.h - gh - 250));
+  const SB = Math.max(96, Math.min(140, r.h - gh - 230));
+  app.farmSB = SB; app.farmTop = r.y;
   scenery(app, ui, 0, r.y, LW, SB);
-  const gx = 24 + (LW - 24 - gw - 12) / 2, gy = r.y + SB + 8;
-  // 河岸
-  ui.rrect(gx - 22, gy - 4, 16, gh + 8, 8, C.water);
-  ui.ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ui.ctx.lineWidth = 1.2; ui.ctx.beginPath();
-  for (let i = 0; i < 6; i++) { const yy = gy + ((i * 50 + app.t * 20) % gh); ui.ctx.moveTo(gx - 19, yy); ui.ctx.lineTo(gx - 10, yy + 3); }
-  ui.ctx.stroke();
-  ui.rrect(gx - 6, gy - 6, gw + 12, gh + 12, 10, 'rgba(110,90,56,0.55)');
+  const gx = 24 + (LW - 24 - gw - 12) / 2, gy = r.y + SB + 10;
+  const c = ui.ctx, pen = new Pen(c), px = app.scale * app.dpr;
+  // 田块底：土埂 + 水渠
+  pen.rect(gx - 8, gy - 8, gw + 16, gh + 16, 12, pen.vgrad(gy - 8, gh + 16, '#b98b58', '#8a6238'), INK, 2.8);
+  pen.rect(gx - 5, gy - 5, gw + 10, gh + 10, 9, undefined, 'rgba(255,230,180,0.4)', 1.6);
+  drawCanal(pen, gx - 24, gy - 2, 12, gh + 4, env, app.t);
+  pen.rect(gx - 13, gy + gh * 0.5 - 4, 8, 8, 2, '#b8a88c', INK, 1.6);   // 引水口
   let ripeN = 0, dryN = 0, emptyN = 0;
   const festive = app.festive;
+  const crops: { i: number; x: number; y: number }[] = [];
   for (let i = 0; i < st.plots.length; i++) {
-    const p = st.plots[i];
+    const pl = st.plots[i];
     const col = i % FARM_COLS, row = Math.floor(i / FARM_COLS);
     const x = gx + col * (CELL + GAP), y = gy + row * (CELL + GAP);
     const canal = isCanalWatered(st, i);
-    const wetNow = p.wet || canal || st.weather === 'rain' || st.weather === 'storm' || st.weather === 'snow';
-    drawSoil(ui.ctx, x, y, CELL, CELL, p.fert, p.cleared && wetNow, p.cleared, d.season);
-    if (d.season === 3 && p.cleared) { ui.ctx.fillStyle = 'rgba(255,255,255,0.28)'; ui.ctx.fillRect(x, y, CELL, CELL); }
-    const ripe = isRipe(p);
-    if (p.crop) {
-      const c = CROP_BY_ID[p.crop];
-      drawCrop(ui.ctx, x + CELL / 2, y + CELL / 2 - 2, CELL * 0.95, c, Math.min(1, p.growth / c.days), ripe, app.t);
-      if (ripe) ripeN++;
-      else if (!wetNow) { dryN++; drawDrop(ui.ctx, x + 10, y + 10, 5, '#d8d0b8'); }
-    } else if (p.cleared) emptyN++;
-    if (canal && p.cleared) { ui.ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ui.ctx.lineWidth = 1; ui.ctx.beginPath(); ui.ctx.moveTo(x + 4, y + 6); ui.ctx.lineTo(x + CELL - 4, y + 6); ui.ctx.stroke(); drawDrop(ui.ctx, x + CELL - 10, y + 10, 3.5, 'rgba(255,255,255,0.85)'); }
-    if (festive && p.cleared && (i % 5 === 0)) { ui.ctx.fillStyle = '#c8382c'; ui.ctx.fillRect(x + 2, y + 2, 3, 10); ui.ctx.fillRect(x + 2, y + 2, 10, 3); }
-    if (app.sel.plot === i) { ui.ctx.strokeStyle = '#fff'; ui.ctx.lineWidth = 3; ui.ctx.strokeRect(x + 1.5, y + 1.5, CELL - 3, CELL - 3); ui.ctx.strokeStyle = C.orange; ui.ctx.lineWidth = 1.5; ui.ctx.strokeRect(x + 1.5, y + 1.5, CELL - 3, CELL - 3); }
-    if (ui.hit('plot:' + i, p.cleared ? (p.crop ? CROP_BY_ID[p.crop].name : '空田') : '荒地', x, y, CELL, CELL)) onPlotTap(app, i);
+    const wetNow = pl.wet || canal || st.weather === 'rain' || st.weather === 'storm' || st.weather === 'snow';
+    const spr = pl.cleared
+      ? sprite(`field:${wetNow ? 1 : 0}:${d.season}:${Math.round(pl.fert / 25)}:${canal ? 1 : 0}`, FIELD, FIELD, 0, 0, px, (pp) => drawField(pp, { wet: wetNow, season: d.season, fert: pl.fert, canal }))
+      : sprite(`wild:${d.season}:${i % 5}`, FIELD, FIELD, 0, 0, px, (pp) => drawWild(pp, { season: d.season, seed: i % 5 }));
+    blit(c, spr, x, y);
+    if (pl.crop) {
+      const cd = CROP_BY_ID[pl.crop];
+      const ripe = isRipe(pl);
+      if (ripe) ripeN++; else if (!wetNow) dryN++;
+      crops.push({ i, x, y });
+    } else if (pl.cleared) emptyN++;
+    if (festive && pl.cleared && i % 5 === 0) { pen.rect(x + 3, y + 3, 7, 11, 1, '#d8402c', INK, 1.2); pen.text('福', x + 6.5, y + 9, 6.5, '#ffe08a', undefined, 0, 'center', 900); }
+    if (ui.hit('plot:' + i, pl.cleared ? (pl.crop ? CROP_BY_ID[pl.crop].name : '空田') : '荒地', x, y, CELL, CELL)) onPlotTap(app, i, x + CELL / 2, y + CELL / 2);
   }
+  // 作物：按行从后往前画（前排盖住后排），随风摆动
+  for (const { i, x, y } of crops) {
+    const pl = st.plots[i], cd = CROP_BY_ID[pl.crop!];
+    const ripe = isRipe(pl), stage = cropStage(Math.min(1, pl.growth / cd.days), ripe);
+    const spots = SPOTS[SPOT_COUNT[pl.crop!] ?? 3];
+    const wind = Math.sin(app.t * 1.5 + x * 0.04 + y * 0.02) * 0.035 + Math.sin(app.t * 0.7 + x * 0.01) * 0.02;
+    const spr = sprite(`crop:${pl.crop}:${stage}:${d.season}`, CROP_BOX.w, CROP_BOX.h, CROP_BOX.ox, CROP_BOX.oy, px * 0.78, (pp) => drawCropStatic(pp, pl.crop!, stage));
+    const bob = ripe ? Math.abs(Math.sin(app.t * 2.4 + i)) * -1.2 : 0;
+    for (const [dx, dy, sc] of spots) {
+      const bx = x + CELL / 2 + dx, by = y + CELL / 2 + dy + 6 + bob;
+      c.save(); c.translate(bx, by); c.rotate(wind * (stage + 1) * 0.7); c.translate(-bx, -by);
+      blit(c, spr, bx, by, sc);
+      c.restore();
+    }
+    if (ripe) glint(pen, x + CELL - 12, y + 12, app.t, i);
+    else if (!(pl.wet || isCanalWatered(st, i) || st.weather === 'rain' || st.weather === 'storm' || st.weather === 'snow')) { drop(pen, x + 11, y + 12 + Math.sin(app.t * 3 + i) * 1.2, 4.6, '#d8d0b8'); }
+  }
+  // 选中框：金色圆角框，轻轻呼吸
+  if (app.sel.plot >= 0) {
+    const i = app.sel.plot, x = gx + (i % FARM_COLS) * (CELL + GAP), y = gy + Math.floor(i / FARM_COLS) * (CELL + GAP);
+    const k = 0.5 + 0.5 * Math.sin(app.t * 5);
+    pen.rect(x - 1.5, y - 1.5, CELL + 3, CELL + 3, 8, undefined, '#fff', 4.6); pen.rect(x - 1.5, y - 1.5, CELL + 3, CELL + 3, 8, undefined, GOLD.mid, 2.4 + k * 0.8);
+  }
+  // 飞入仓库的收成
+  app.flies = app.flies.filter((f) => drawFly(pen, f, app.t));
   // 面板
   const py = gy + gh + 14;
   const ph = r.y + r.h - py + 2;
-  ui.rrect(8, py, LW - 16, ph, 12, 'rgba(244,236,216,0.93)', C.line);
+  paperPanel(pen, 6, py, LW - 12, ph, 16);
   const bw = (LW - 16 - 24 - 3 * 6) / 4;
   const by = py + 8;
   if (ui.button('farm:water', '全部浇水', 20, by, bw, 40, { fill: C.waterD, size: 13, sub: dryN ? `${dryN} 块缺水` : '无需', disabled: !dryN })) { const n = waterAll(st); app.toast(`浇了 ${n} 块`); app.sfx('water'); app.touch(); }
-  if (ui.button('farm:harvest', '全部收获', 20 + (bw + 6), by, bw, 40, { fill: C.gold, size: 13, sub: ripeN ? `${ripeN} 块熟了` : '未熟', disabled: !ripeN })) { const n = harvestAll(st); app.toast(`收了 ${n} 份`); app.sfx('harvest'); app.touch(); }
+  if (ui.button('farm:harvest', '全部收获', 20 + (bw + 6), by, bw, 40, { fill: C.gold, size: 13, sub: ripeN ? `${ripeN} 块熟了` : '未熟', disabled: !ripeN })) { spawnFlies(app, true); const n = harvestAll(st); app.toast(`收了 ${n} 份`); app.sfx('harvest'); app.touch(); }
   if (ui.button('farm:fert', '全部施肥', 20 + (bw + 6) * 2, by, bw, 40, { fill: '#7a5a3a', size: 13, sub: `存肥 ${itemCount(st, 'fert')}`, disabled: itemCount(st, 'fert') <= 0 })) { const n = fertilizeAll(st); app.toast(`施了 ${n} 块`); app.touch(); }
   if (ui.button('farm:buyfert', '买肥', 20 + (bw + 6) * 3, by, bw, 40, { fill: C.ink2, size: 13, sub: '7 文/份', disabled: st.coin < 7 })) {
     if (st.coin >= 7) { st.coin -= 7; st.items.fert = (st.items.fert ?? 0) + 1; app.sfx('coin'); app.touch(); }
@@ -118,7 +160,7 @@ export function drawFarm(app: App, ui: Ui, r: Rect): void {
     ui.text(`${c.name}：${Math.min(p.growth, c.days)}/${c.days} 日${isRipe(p) ? '（可收）' : ''}  预计收 ${expectedYield(st, p, p.crop)} 份`, 20, y, { size: 13, color: C.ink2 });
     ui.bar(20, y + 22, LW - 40, 8, p.growth / c.days, C.green);
     const half = (LW - 40 - 12) / 3;
-    if (isRipe(p) && ui.button('farm:h1', '收获', 20, y + 38, half, 36, { fill: C.gold })) { harvest(st, i); app.sfx('harvest'); app.touch(); }
+    if (isRipe(p) && ui.button('farm:h1', '收获', 20, y + 38, half, 36, { fill: C.gold })) { spawnFlies(app, false, i); harvest(st, i); app.sfx('harvest'); app.touch(); }
     if (ui.button('farm:w1', '浇水', 20 + (half + 6), y + 38, half, 36, { fill: C.waterD, disabled: p.wet })) { water(st, i); app.sfx('water'); app.touch(); }
     if (ui.button('farm:f1', '施肥', 20 + (half + 6) * 2, y + 38, half, 36, { fill: '#7a5a3a', disabled: itemCount(st, 'fert') <= 0 || p.fert >= 100 })) { fertilize(st, i); app.touch(); }
     if (ui.button('farm:x1', '铲除', 20, y + 80, LW - 40, 30, { fill: C.ink3, size: 13 })) { clearCrop(st, i); app.touch(); }
@@ -144,11 +186,29 @@ export function drawFarm(app: App, ui: Ui, r: Rect): void {
   });
 }
 
-function onPlotTap(app: App, i: number): void {
+function onPlotTap(app: App, i: number, cx: number, cy: number): void {
   const st = app.session!.state;
   const p = st.plots[i];
   app.sfx('tap');
-  if (p.cleared && p.crop && isRipe(p)) { harvest(st, i); app.sfx('harvest'); app.touch(); app.sel.plot = i; return; }
+  if (p.cleared && p.crop && isRipe(p)) { spawnFlies(app, false, i); harvest(st, i); app.sfx('harvest'); app.touch(); app.sel.plot = i; return; }
   if (p.cleared && p.crop && !p.wet && app.sel.plot === i) { water(st, i); app.sfx('water'); app.touch(); return; }
   app.sel.plot = i;
+}
+
+/** 收获时让每块熟田飞出一份收成，落进粮仓。 */
+function spawnFlies(app: App, all: boolean, only = -1): void {
+  const st = app.session!.state;
+  const barn = app.barn;
+  if (!barn) return;
+  const gw = FARM_COLS * CELL + (FARM_COLS - 1) * GAP;
+  const SB = app.farmSB, gx = 24 + (LW - 24 - gw - 12) / 2, gy = app.farmTop + SB + 10;
+  let k = 0;
+  st.plots.forEach((pl, i) => {
+    if (!pl.crop || !isRipe(pl) || (!all && i !== only)) return;
+    const cd = CROP_BY_ID[pl.crop];
+    const x = gx + (i % FARM_COLS) * (CELL + GAP) + CELL / 2, y = gy + Math.floor(i / FARM_COLS) * (CELL + GAP) + CELL / 2;
+    app.flies.push({ x, y, tx: barn.x, ty: barn.y, t0: app.t + k * 0.05, color: cd.ripe, label: `+${expectedYield(st, pl, pl.crop)}`, dur: 0.75 + (i % 4) * 0.04 });
+    k++;
+  });
+  if (app.flies.length > 60) app.flies.splice(0, app.flies.length - 60);
 }
