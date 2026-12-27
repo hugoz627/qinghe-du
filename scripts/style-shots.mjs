@@ -1,0 +1,93 @@
+// 画风样张：在真实游戏里布景并截图。用法：node scripts/style-shots.mjs <outdir> [url] [only]
+// 先 `npm run dev`（或 vite preview）。只开 1 个浏览器。
+import { chromium } from '@playwright/test';
+import fs from 'node:fs';
+const [outDir = '.shots/style', base = 'http://127.0.0.1:5173/', only = ''] = process.argv.slice(2);
+fs.mkdirSync(outDir, { recursive: true });
+const browser = await chromium.launch();
+const want = (n) => !only || only.split(',').includes(n);
+
+async function open(viewport, dsf) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: dsf, hasTouch: viewport.width < 900, isMobile: viewport.width < 900 });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => console.log('pageerror', e.message));
+  page.on('console', (m) => { if (m.type() === 'error') console.log('console.error', m.text()); });
+  await page.goto(base); await page.waitForTimeout(600);
+  return { ctx, page };
+}
+const click = async (page, key) => {
+  for (let i = 0; i < 40; i++) {
+    const b = await page.evaluate((k) => window.__qinghe.buttons().find((x) => x.id === k || x.label === k) ?? null, key);
+    if (b) { await page.mouse.click(b.cx, b.cy); await page.waitForTimeout(80); return; }
+    await page.waitForTimeout(50);
+  }
+  throw new Error('no button ' + key);
+};
+/** 开一局正式局，跳过开场，铺好 6 种建筑、居民、作物 */
+async function setup(page, o) {
+  await click(page, 'title:new-formal');
+  await page.waitForTimeout(300);
+  await page.evaluate((o) => {
+    const q = window.__qinghe, app = q.app, st = app.session.state;
+    app.story = null; st.chapterStage = 'play'; st.chapter = 4; st.events.pending.length = 0;
+    st.day = o.day; st.dayClock = 0; st.weather = o.weather ?? 'sunny';
+    st.coin = 1860; st.items.wood = 120; st.items.stone = 64; st.pop = 31; st.morale = 78;
+    const B = (id, level) => ({ id, level, recipe: 0, progress: 0 });
+    st.buildings.fill(null);
+    const put = (i, id, L) => { st.buildings[i] = B(id, L); };
+    // 5×6 地块：第 0 行
+    put(0, 'house', 5); put(1, 'granary', 3); put(2, 'dock', 5); put(3, 'market', 3); put(4, 'temple', 1);
+    put(5, 'house', 1); put(6, 'mill', 5); put(8, 'house', 3); put(9, 'granary', 1);
+    put(10, 'market', 1); put(12, 'temple', 3); put(14, 'mill', 1); put(7, 'granary', 5);
+    for (const r of Object.keys(st.residents)) { st.residents[r].present = true; st.residents[r].post = null; }
+    st.residents.tianbo.post = 'farm'; st.residents.hantie.post = 'dock'; st.residents.qin.post = 'market'; st.residents.liu.post = 'mill';
+    // 农田：3 种作物 × 4 阶段
+    const days = { su: 7, cai: 4, gua: 8 };
+    const rows = ['su', 'cai', 'gua'];
+    st.plots.forEach((p) => { p.cleared = false; p.crop = null; p.growth = 0; p.fert = 40; p.wet = false; });
+    const fr = [0.12, 0.42, 0.8, 1];
+    st.plots.forEach((p, i) => {
+      const col = i % 6, row = Math.floor(i / 6);
+      p.cleared = row < 4 || col < 3; p.fert = 30 + ((i * 17) % 60); p.wet = (i % 3) !== 1;
+      if (row < 3 && col < 4) { const id = rows[row]; p.crop = id; p.growth = Math.round(days[id] * fr[col] * 100) / 100; p.wet = col !== 2; }
+      else if (row === 3 && col < 2) { p.crop = 'su'; p.growth = 3; }
+    });
+    if (o.sel != null) app.sel.tile = o.sel;
+    app.tab = o.tab; app.buildMode = !!o.build; if (o.spring != null) app.springForce = o.spring;
+    app.touch();
+  }, o);
+  await page.waitForTimeout(o.wait ?? 700);
+}
+const shot = async (page, name) => { await page.screenshot({ path: `${outDir}/${name}.png` }); console.log('shot', name); };
+
+if (want('title')) {
+  const { ctx, page } = await open({ width: 390, height: 844 }, 2);
+  await page.waitForTimeout(900); await shot(page, 'title-390'); await ctx.close();
+  const w = await open({ width: 1280, height: 800 }, 1);
+  await w.page.waitForTimeout(900); await shot(w.page, 'title-1280'); await w.ctx.close();
+}
+if (want('town') || want('farm')) {
+  const { ctx, page } = await open({ width: 390, height: 844 }, 2);
+  await setup(page, { day: 30, tab: 'farm' });
+  if (want('farm')) await shot(page, 'farm-390');
+  if (want('town')) {
+    await page.evaluate(() => { const a = window.__qinghe.app; a.tab = 'town'; a.sel.tile = -1; });
+    await page.waitForTimeout(700); await shot(page, 'town-390');
+    await page.evaluate(() => { const a = window.__qinghe.app; a.sel.tile = 2; }); await page.waitForTimeout(500); await shot(page, 'town-390-sel');
+    await page.evaluate(() => { const a = window.__qinghe.app; a.sel.tile = -1; a.buildMode = true; }); await page.waitForTimeout(500); await shot(page, 'town-390-build');
+  }
+  await ctx.close();
+}
+if (want('town')) {
+  const { ctx, page } = await open({ width: 1280, height: 800 }, 1);
+  await setup(page, { day: 30, tab: 'town' });
+  await shot(page, 'town-1280');
+  await page.evaluate(() => { const a = window.__qinghe.app; a.sel.tile = 2; }); await page.waitForTimeout(500); await shot(page, 'town-1280-sel');
+  await ctx.close();
+}
+if (want('spring')) {
+  const { ctx, page } = await open({ width: 390, height: 844 }, 2);
+  await setup(page, { day: 90, tab: 'town', spring: true }); await shot(page, 'town-spring-390');
+  await ctx.close();
+}
+await browser.close();

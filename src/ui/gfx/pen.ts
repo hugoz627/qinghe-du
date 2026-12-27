@@ -24,7 +24,7 @@ export function tone(hex: string, amt: number): string { return amt >= 0 ? mix(h
 const NUM = /-?\d*\.?\d+(?:e-?\d+)?/y;
 /** 把 SVG 路径字符串翻译成 canvas 指令（支持 M L H V C Q Z 及小写相对形式） */
 export function tracePath(c: Ctx, d: string): void {
-  let i = 0, cx = 0, cy = 0, sx = 0, sy = 0, cmd = '';
+  let i = 0, cx = 0, cy = 0, sx = 0, sy = 0, cmd = '', qx = 0, qy = 0, kx = 0, ky = 0;
   const n = d.length;
   const num = (): number => { while (i < n && (d[i] === ' ' || d[i] === ',')) i++; NUM.lastIndex = i; const m = NUM.exec(d); if (!m) throw new Error('路径解析失败：' + d); i = NUM.lastIndex; return parseFloat(m[0]); };
   const more = (): boolean => { while (i < n && (d[i] === ' ' || d[i] === ',')) i++; return i < n && !/[A-Za-z]/.test(d[i]); };
@@ -41,8 +41,10 @@ export function tracePath(c: Ctx, d: string): void {
       if (C === 'L') { let x = num(), y = num(); if (rel) { x += cx; y += cy; } c.lineTo(x, y); cx = x; cy = y; }
       else if (C === 'H') { let x = num(); if (rel) x += cx; c.lineTo(x, cy); cx = x; }
       else if (C === 'V') { let y = num(); if (rel) y += cy; c.lineTo(cx, y); cy = y; }
-      else if (C === 'Q') { let a = num(), b = num(), x = num(), y = num(); if (rel) { a += cx; b += cy; x += cx; y += cy; } c.quadraticCurveTo(a, b, x, y); cx = x; cy = y; }
-      else if (C === 'C') { let a = num(), b = num(), e = num(), f = num(), x = num(), y = num(); if (rel) { a += cx; b += cy; e += cx; f += cy; x += cx; y += cy; } c.bezierCurveTo(a, b, e, f, x, y); cx = x; cy = y; }
+      else if (C === 'Q') { let a = num(), b = num(), x = num(), y = num(); if (rel) { a += cx; b += cy; x += cx; y += cy; } c.quadraticCurveTo(a, b, x, y); qx = a; qy = b; cx = x; cy = y; }
+      else if (C === 'T') { let x = num(), y = num(); if (rel) { x += cx; y += cy; } const a = 2 * cx - qx, b = 2 * cy - qy; c.quadraticCurveTo(a, b, x, y); qx = a; qy = b; cx = x; cy = y; }
+      else if (C === 'S') { let e = num(), f = num(), x = num(), y = num(); if (rel) { e += cx; f += cy; x += cx; y += cy; } const a = 2 * cx - kx, b = 2 * cy - ky; c.bezierCurveTo(a, b, e, f, x, y); kx = e; ky = f; cx = x; cy = y; }
+      else if (C === 'C') { let a = num(), b = num(), e = num(), f = num(), x = num(), y = num(); if (rel) { a += cx; b += cy; e += cx; f += cy; x += cx; y += cy; } c.bezierCurveTo(a, b, e, f, x, y); kx = e; ky = f; cx = x; cy = y; }
       else throw new Error('不支持的路径指令 ' + cmd);
     } while (more());
   }

@@ -1,12 +1,12 @@
 // 美术画廊：?gallery=buildings|people|crops 打开，用来逐项检查画风（开发用，不影响游戏）。
 import { drawBuildingAnim, drawBuildingStatic } from '../ui/gfx/buildings';
 import { Pen } from '../ui/gfx/pen';
-import { LOOKS, drawFigure, drawPortrait, type Expr, type Pose } from '../ui/gfx/people';
+import { LOOKS, drawFigure, drawPortraitCard, type Expr, type Pose } from '../ui/gfx/people';
 
 export function runGallery(canvas: HTMLCanvasElement, kind: string, season: number, ids?: string[]): void {
   const ctx = canvas.getContext('2d')!;
   const dpr = 2;
-  const W = 1200, H = 800;
+  const W = kind === 'people' ? 1200 : 1200, H = 800;
   canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   const draw = (t: number) => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -29,15 +29,14 @@ export function runGallery(canvas: HTMLCanvasElement, kind: string, season: numb
       const p = new Pen(ctx);
       const ids = Object.keys(LOOKS);
       const poses: Pose[] = ['idle', 'walk', 'work', 'rest'];
-      const ex: Expr[] = ['calm', 'smile', 'stern', 'sad', 'smile', 'calm', 'calm'];
+      const ex: Expr[] = ['calm', 'smile', 'stern', 'sad', 'calm', 'smile', 'calm'];
       ids.forEach((id, i) => {
-        const x = 90 + i * 165;
-        ctx.save(); ctx.beginPath(); ctx.arc(x, 100, 70, 0, 6.3); ctx.fillStyle = '#f4ecd8'; ctx.fill(); ctx.strokeStyle = '#46302a'; ctx.lineWidth = 4; ctx.stroke(); ctx.clip();
-        drawPortrait(p, id, x - 70, 30, 140, ex[i], t);
-        ctx.restore();
-        poses.forEach((ps, j) => drawFigure(p, id, x - 40 + (j % 2) * 70, 330 + Math.floor(j / 2) * 150 + 20, 120, { pose: ps, t, dir: 1, expr: ex[i] }));
-        drawFigure(p, id, x, 700, 30, { pose: 'walk', t, dir: 1 });
-        drawFigure(p, id, x + 40, 700, 42, { pose: 'work', t, dir: -1 });
+        const x = 22 + i * 168;
+        drawPortraitCard(p, id, x, 40, 136, ex[i], t);
+        poses.forEach((ps, j) => drawFigure(p, id, x + 36 + (j % 2) * 70, 300 + Math.floor(j / 2) * 170, 120, { pose: ps, t, dir: 1, expr: ex[i] }));
+        drawFigure(p, id, x + 30, 700, 34, { pose: 'walk', t, dir: 1 });
+        drawFigure(p, id, x + 70, 700, 34, { pose: 'work', t, dir: -1 });
+        drawFigure(p, id, x + 110, 700, 34, { pose: 'rest', t, dir: 1 });
       });
     }
   };
