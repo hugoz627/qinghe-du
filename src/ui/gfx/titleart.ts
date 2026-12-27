@@ -74,7 +74,8 @@ export function drawTitleLive(p: Pen, g: TitleGeom, t: number): { bx: number; by
   for (let i = 0; i < 26; i++) { const wy = water + 8 + ((i * 17) % (bank - water - 14)), wx = ((i * 71 + t * (8 + (i % 4) * 3)) % (W + 40)) - 20, wl = 8 + (i % 4) * 4; p.path(`M${wx} ${wy} q${wl / 4} -2.4 ${wl / 2} 0 t${wl / 2} 0`, undefined, 'rgba(255,255,255,0.62)', 1.5); }
   // 船 + 倒影
   const bx = W * (g.W > 600 ? 0.6 : 0.78) + Math.sin(t * 0.35) * 10, by = water + (bank - water) * 0.52 + Math.sin(t * 1.3) * 1.6;
-  c.save(); c.translate(0, 2 * (by + 14)); c.scale(1, -1); c.globalAlpha = 0.22; boat(p, bx, by, 1.15, true); c.restore();
+  c.save(); c.translate(0, 2 * (by + 12.4)); c.scale(1, -1); c.globalAlpha = 0.24; boat(p, bx + Math.sin(t * 2) * 1.2, by, 1.15, true); c.restore();
+  p.oval(bx - 2, by + 12.8, 40, 4.2, 'rgba(255,255,255,0.45)'); p.oval(bx - 2, by + 12.8, 30, 2.6, 'rgba(60,120,150,0.35)');
   boat(p, bx, by, 1.15, true);
   const bx2 = W * 0.9 - Math.sin(t * 0.3) * 8, by2 = water + 28 + Math.sin(t * 1.1 + 1) * 1.2;
   boat(p, bx2, by2, 0.7, false);
@@ -91,15 +92,22 @@ export function drawTitleLive(p: Pen, g: TitleGeom, t: number): { bx: number; by
   for (const x of [8, W * 0.46, W * 0.8, W - 12]) reeds(p, x, bank + 4, 1.1, t, E);
   return out;
 }
-/** 前景垂柳：画在人物之后，把画面框起来。 */
+/** 前景垂柳：树干 + 一簇簇叶片串成的垂枝（不是粗线），画在人物之后，把画面框起来。 */
 export function drawTitleWillow(p: Pen, g: TitleGeom, t: number): void {
-  const { W } = g;
-  for (const [x0, s] of [[-6, 1], [W + 6, -1]] as const) {
-    p.path(`M${x0} -10 Q${x0 + s * 14} 80 ${x0 + s * 4} 200`, undefined, INK, 14); p.path(`M${x0} -10 Q${x0 + s * 14} 80 ${x0 + s * 4} 200`, undefined, '#8a6a48', 8);
-    for (let i = 0; i < 9; i++) {
-      const bx = x0 + s * (10 + i * 12), len = 90 + (i % 4) * 30, sw = Math.sin(t * 1.2 + i * 0.7) * 5;
-      const d = `M${x0 + s * 4} ${20 + i * 5} Q${bx + s * 16} ${-6 + i * 4} ${bx + sw} ${len}`;
-      p.path(d, undefined, INK, 5.2); p.path(d, undefined, mix('#a8dc70', '#6fb050', (i % 3) / 3), 3);
+  const { W } = g, r = rng(21);
+  for (const [x0, s] of [[-4, 1], [W + 4, -1]] as const) {
+    p.path(`M${x0} -10 Q${x0 + s * 16} 70 ${x0 + s * 6} 190`, undefined, INK, 15); p.path(`M${x0} -10 Q${x0 + s * 16} 70 ${x0 + s * 6} 190`, undefined, '#8a6a48', 9);
+    p.path(`M${x0 + s * 2} -6 Q${x0 + s * 12} 70 ${x0 + s * 4} 170`, undefined, 'rgba(255,230,190,0.35)', 2.4);
+    // 顶部叶冠
+    for (let i = 0; i < 5; i++) p.oval(x0 + s * (14 + i * 15), 4 + (i % 2) * 6, 17, 9, p.vgrad(-6, 20, '#b8e880', '#5fae4e'), INK, 2.2);
+    for (let i = 0; i < 11; i++) {
+      const bx = x0 + s * (6 + i * 11), len = 70 + r() * 90, sw = Math.sin(t * 1.2 + i * 0.7) * 3;
+      const px = (u: number) => bx + s * (6 * Math.sin(u * 2.4 + i)) + sw * u * u, py = (u: number) => 12 + u * len;
+      p.path(`M${px(0)} ${py(0)} Q${px(0.5) + s * 5} ${py(0.5)} ${px(1)} ${py(1)}`, undefined, '#7a8a48', 2);
+      for (let k = 1; k <= 9; k++) {
+        const u = k / 9.5, lx = px(u), ly = py(u), side = k % 2 ? 1 : -1;
+        p.oval(lx + side * 2.6, ly, 2, 5.6, p.vgrad(ly - 5, 10, k % 3 ? '#c4ee8a' : '#9ad060', '#5fa84a'), INK, 1.1, side * 0.5);
+      }
     }
   }
 }

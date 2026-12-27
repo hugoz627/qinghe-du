@@ -7,7 +7,7 @@ import { GOLD, RED, WOOD } from './palette';
 export type Pose = 'idle' | 'walk' | 'work' | 'rest';
 export type Expr = 'calm' | 'smile' | 'stern' | 'sad' | 'kind' | 'sly' | 'bright' | 'joy';
 /** 每个人平时的神态：田伯慈和、阿拾机灵、柳三娘爽利。 */
-export const DEFAULT_EXPR: Record<string, Expr> = { tianbo: 'kind', ashi: 'sly', hantie: 'calm', lugui: 'calm', liu: 'bright', qin: 'smile', shen: 'calm', guanshi: 'calm' };
+export const DEFAULT_EXPR: Record<string, Expr> = { tianbo: 'kind', ashi: 'sly', hantie: 'calm', lugui: 'calm', liu: 'bright', qin: 'smile', shen: 'calm', guanshi: 'smile' };
 
 interface Face { w: number; top: number; jaw: number; chin: number; flat: number }
 interface Look {
@@ -53,7 +53,7 @@ export const LOOKS: Record<string, Look> = {
     brow: 2, browTilt: -0.08, nose: 1.3, mouthW: 3.2, hairStyle: 'cap', garb: 'long', bags: true, wrinkles: 1, prop: 'book', bg: ['#e2e4f0', '#b4b9d8'] },
   // 管事（主角）：郡府新派来的渡口管事。青碧官衫、幞头，一纸文书、一把旧钥匙。
   guanshi: { age: 28, skin: ['#f3d6b8', '#d6ad88'], hair: '#26202a', robe: ['#4a9a8e', '#2c6c6a'], trim: '#f4ead0', pants: '#2f4a4c', sash: '#b8402e', shoe: '#2a2428',
-    H: 1.04, sw: 15.5, hw: 14.5, stoop: 0, hs: 0.96, face: { w: 14.6, top: 17, jaw: 10.6, chin: 19.8, flat: 0.35 }, eye: 'almond', eyeGap: 6.6, eyeW: 3.6,
+    H: 1.2, sw: 16, hw: 15, stoop: 0, hs: 0.8, face: { w: 14.6, top: 17, jaw: 10.8, chin: 20.4, flat: 0.35 }, eye: 'almond', eyeGap: 6.6, eyeW: 3.6,
     brow: 2.8, browTilt: 0.12, nose: 1.2, mouthW: 3.6, hairStyle: 'futou', garb: 'long', prop: 'scroll', bg: ['#d6ece6', '#9cccc2'] },
 };
 
@@ -184,6 +184,8 @@ function body(p: Pen, L: Look, o: FigOpts, U: number, bust: boolean): void {
   limb(p, S0, eL, armW, L.robe[1], U); limb(p, eL, hands.l, armW - (wide ? -1.2 : 1), L.robe[1], U);
   if (!bust) hand(p, L, hands.l, U);
 
+  // ---------- 颈（先画，躯干领口盖住下端，头盖住上端）
+  p.path(`M-5.4 ${ny - 10} L-5.8 ${ny + 4} Q0 ${ny + 8} 5.8 ${ny + 4} L5.4 ${ny - 10} Z`, p.hgrad(-6, 12, tone(L.skin[0], 0.05), L.skin[1]), INK, lw(2));
   // ---------- 躯干与衣
   const waist = hip - 1;
   const hemY = L.garb === 'long' ? -5 : hip + 10;
@@ -202,6 +204,7 @@ function body(p: Pen, L: Look, o: FigOpts, U: number, bust: boolean): void {
   // 补丁
   if (L.patch) { p.rect(sw * 0.2, waist - 12, 8.5, 8.5, 1, tone(L.robe[0], 0.3), INK, lw(1.3)); p.seg(sw * 0.2 + 1.5, waist - 10, sw * 0.2 + 7, waist - 10, 'rgba(60,40,20,0.6)', lw(0.9)); p.rect(-hw * 0.8, hemY - 10, 7, 6, 1, '#b98a5a', INK, lw(1.1)); }
   // 交领与腰带
+  p.poly([-7.4, ny + 0.2, 1.5, ny + 15, 8.4, ny - 0.2], L.skin[1]);
   const cl = (k: number) => `M${k * 7} ${ny - 0.4} L${k * -1.5} ${ny + 15}`;
   p.path(`M${-8} ${ny + 0.4} L${1.5} ${ny + 16} L${9} ${ny - 0.4}`, undefined, L.trim, lw(4.4));
   p.path(`M${-8} ${ny + 0.4} L${1.5} ${ny + 16} L${9} ${ny - 0.4}`, undefined, INK, lw(1.1));
@@ -240,6 +243,11 @@ function handTargets(L: Look, o: FigOpts, R: Rig, ph: number, bust: boolean, ny:
   let front = false, grip = { x: sw + 8, y: ny + 20 }, ang = 0.1;
   const k = (a: number) => a * L.H;
   const prop = L.prop === 'scroll' ? 'book' : L.prop;
+  if (L.prop === 'scroll' && !work) {
+    // 管事：右手托着文书于胸前，左手自然垂在腰侧按着旧钥匙
+    const rr: V = { x: 8, y: ny + 25 }, ll: V = { x: -L.hw * 0.95 - 3, y: hip + 6 + (walk ? s1 * 2 : 0) };
+    return { l: ll, r: bust ? { x: -8, y: ny + 27 } : rr, front: true, grip: bust ? { x: 0, y: ny + 26 } : { x: 9, y: ny + 22 }, ang: 0 };
+  }
   if (bust) {
     // 胸像：双手在胸前拿着各自的东西
     switch (prop) {

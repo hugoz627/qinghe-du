@@ -75,7 +75,7 @@ export function drawTitle(app: App, ui: Ui): void {
   drawLogo(p, W / 2, 34 + app.safeTop, W > 600 ? 1.3 : 1.12, t);
 
   const hasF = Session.hasSave('formal', app.plat.storage), hasT = Session.hasSave('trial', app.plat.storage);
-  const cw = 172, gap = 12, ch = 196, x0 = W > 600 ? W - cw * 2 - gap - 70 : (W - cw * 2 - gap) / 2;
+  const nBtn = hasF || hasT ? 2 : 1, ch = 112 + nBtn * 46, cw = 172, gap = 12, x0 = W > 600 ? W - cw * 2 - gap - 70 : (W - cw * 2 - gap) / 2;
   const y0 = H - ch - 62;
   const card = (x: number, name: string, desc: string, col: string) => {
     paperPanel(p, x, y0, cw, ch, 16);
@@ -84,15 +84,15 @@ export function drawTitle(app: App, ui: Ui): void {
     ui.para(desc, x + 12, y0 + 42, cw - 24, { size: 12, lh: 17, color: C.ink2 });
   };
   card(x0, '正式', '从一座荒废的渡口开始。五章主线，离线收益有上限。', '#5d8a4a');
-  if (hasF && ui.button('title:cont-formal', '继续', x0 + 12, y0 + 100, cw - 24, 40, { fill: C.green })) app.startGame('formal', false);
-  if (ui.button('title:new-formal', hasF ? '重新开始' : '开始游戏', x0 + 12, y0 + (hasF ? 146 : 124), cw - 24, 40, { fill: hasF ? C.ink3 : C.green })) {
+  if (hasF && ui.button('title:cont-formal', '继续', x0 + 12, y0 + 98, cw - 24, 40, { fill: C.green })) app.startGame('formal', false);
+  if (ui.button('title:new-formal', hasF ? '重新开始' : '开始游戏', x0 + 12, y0 + (hasF ? 144 : 98), cw - 24, 40, { fill: hasF ? C.ink3 : C.green })) {
     if (hasF) confirmPopup(app, '覆盖正式存档？', '重新开始会覆盖现有的正式存档，无法恢复。如果想留着，请先在"更多"里导出。', '覆盖并重来', () => app.startGame('formal', true));
     else app.startGame('formal', true);
   }
   const x1 = x0 + cw + gap;
   card(x1, '体验', '资源无限，建造即成，可跳季节、触发春节。不影响正式存档。', '#e0802a');
-  if (hasT && ui.button('title:cont-trial', '继续体验', x1 + 12, y0 + 100, cw - 24, 40, { fill: C.orange })) app.startGame('trial', false);
-  if (ui.button('title:new-trial', hasT ? '新的体验' : '进入体验', x1 + 12, y0 + (hasT ? 146 : 124), cw - 24, 40, { fill: hasT ? C.ink3 : C.orange })) {
+  if (hasT && ui.button('title:cont-trial', '继续体验', x1 + 12, y0 + 98, cw - 24, 40, { fill: C.orange })) app.startGame('trial', false);
+  if (ui.button('title:new-trial', hasT ? '新的体验' : '进入体验', x1 + 12, y0 + (hasT ? 144 : 98), cw - 24, 40, { fill: hasT ? C.ink3 : C.orange })) {
     if (hasT) confirmPopup(app, '覆盖体验存档？', '会覆盖体验存档（不影响正式存档）。', '覆盖并重来', () => app.startGame('trial', true));
     else app.startGame('trial', true);
   }

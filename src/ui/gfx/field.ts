@@ -11,23 +11,22 @@ export function drawField(p: Pen, o: { wet: boolean; season: number; fert: numbe
   p.rect(0, 0, S, S, 8, p.vgrad(0, S, se.grass[0], se.grass[2]), INK, 2.6);
   p.seg(6, 2.6, S - 6, 2.6, 'rgba(255,255,255,0.45)', 1.6);
   const frost = o.season === 3;
-  // 土床
-  const bed = o.wet ? ['#7a5236', '#4a2f1d'] : ['#d2a870', '#a87c4a'];
-  p.rect(4, 4, S - 8, S - 8, 5, p.vgrad(4, S - 8, bed[0], bed[1]), INK, 2);
-  // 垄：圆头的土垄，顶亮、底暗；沟在垄间
-  const rows = 4, rh = (S - 10) / rows;
-  for (let i = 0; i < rows; i++) {
-    const y = 5.5 + i * rh;
-    // 沟
-    if (o.wet) p.rect(6, y + rh - 4.6, S - 12, 4, 2, p.hgrad(6, S - 12, '#6fb8d8', '#a8e0f0', '#6fb8d8'));
-    else p.rect(6, y + rh - 4.4, S - 12, 3.6, 2, 'rgba(70,40,20,0.55)');
-    // 垄
-    const x0 = 6 + (i % 2) * 1.5, w = S - 12 - (i % 2) * 1.5;
-    p.rect(x0, y + 0.6, w, rh - 4.2, (rh - 4.2) / 2, p.vgrad(y, rh - 3, o.wet ? '#9a6a44' : '#ecc88e', o.wet ? '#5e3c24' : '#c4955c'), 'rgba(50,28,14,0.7)', 1.2);
-    p.seg(x0 + 5, y + 2.6, x0 + w - 6, y + 2.6, o.wet ? 'rgba(255,225,185,0.4)' : 'rgba(255,255,255,0.65)', 1.4);
+  // 土床：松软的泥，一团团翻起的土块，边缘用半透明的深褐线勾，不用硬描边
+  const bed = o.wet ? ['#86593a', '#5a3822'] : ['#d9ae78', '#b98a56'];
+  p.rect(4, 4, S - 8, S - 8, 6, p.vgrad(4, S - 8, bed[0], bed[1]), 'rgba(60,34,18,0.75)', 1.8);
+  const soft = o.wet ? 'rgba(40,22,12,0.22)' : 'rgba(110,70,36,0.18)';
+  const hiC = o.wet ? 'rgba(255,214,170,0.3)' : 'rgba(255,244,214,0.6)';
+  for (let row = 0; row < 4; row++) {
+    const y = 12 + row * 11.2;
+    for (let k = 0; k < 4; k++) {
+      const x = 10 + k * 12.8 + (row % 2) * 6 + ((row * 7 + k * 3) % 3) - 1;
+      p.oval(x, y + 1.8, 9.4, 5.4, soft);                                         // 土块的影
+      p.oval(x, y, 8.8, 5.2, p.vgrad(y - 5, 10, o.wet ? '#946745' : '#ecc48c', o.wet ? '#74492c' : '#d3a46e'));
+      p.oval(x - 2.6, y - 2, 3.6, 1.3, hiC);
+    }
   }
-  if (!o.wet) for (const [x, y, l] of [[12, 12, 5], [34, 20, 6], [20, 36, 5], [40, 44, 5], [10, 48, 4]]) { p.seg(x, y, x + l, y + 1.6, 'rgba(110,70,36,0.55)', 0.9); p.seg(x + l * 0.5, y + 0.8, x + l * 0.4, y + 4, 'rgba(110,70,36,0.45)', 0.8); }
-  else for (const [x, y] of [[16, 14], [38, 26], [26, 42]]) p.circle(x, y, 0.9, 'rgba(255,230,190,0.5)');
+  if (o.wet) { for (const [x, y] of [[18, 17], [38, 28], [24, 44], [42, 12]]) p.oval(x, y, 4.4, 1.1, 'rgba(190,225,235,0.32)'); } // 湿土泛一点水光
+  else for (const [x, y, l] of [[14, 14, 5], [34, 24, 6], [20, 40, 5], [40, 46, 5]]) { p.seg(x, y, x + l, y + 1.4, 'rgba(100,62,30,0.5)', 0.9); p.seg(x + l * 0.5, y + 0.7, x + l * 0.4, y + 3.6, 'rgba(100,62,30,0.4)', 0.8); }
   if (frost) p.rect(4, 4, S - 8, S - 8, 5, 'rgba(255,255,255,0.5)');
   // 肥力：右下角的小金豆
   const n = o.fert >= 75 ? 3 : o.fert >= 45 ? 2 : o.fert >= 20 ? 1 : 0;

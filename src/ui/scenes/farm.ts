@@ -27,8 +27,8 @@ const CELL = 56, GAP = 3;
 const FAM: Record<string, string> = { grain: '谷', veg: '菜', legume: '豆', melon: '瓜', fiber: '麻', leaf: '茶', herb: '药' };
 /** 每块田里栽几株、栽在哪（相对格中心，后排在前）。 */
 const SPOTS: Record<number, [number, number, number][]> = {
-  3: [[0, -6, 0.7], [-14, 8, 0.74], [14, 8, 0.74]],
-  2: [[-12, 4, 0.82], [12, 8, 0.84]],
+  3: [[9, -3, 0.68], [-9, 6, 0.7]],
+  2: [[9, -3, 0.7], [-9, 6, 0.72]],
 };
 const SPOT_COUNT: Record<string, number> = { gua: 2, ma: 3, ai: 3, cha: 2 };
 
@@ -56,7 +56,7 @@ function scenery(app: App, ui: Ui, x: number, y: number, w: number, h: number): 
     const working = fs.includes(r.id);
     const span = w - 200, ph = (app.t * (working ? 16 : 7) + i * 83) % (span * 2);
     const fx = 110 + (ph < span ? ph : span * 2 - ph), dir = ph < span ? 1 : -1;
-    drawFigure(p, r.id, fx, base + 10 + (i % 3) * 1.5, 40, { pose: working ? 'work' : 'walk', t: app.t + i, dir, expr: 'calm', seed: i });
+    drawFigure(p, r.id, fx, base + 10 + (i % 3) * 1.5, 30, { pose: working ? 'work' : 'walk', t: app.t + i, dir, expr: 'calm', seed: i });
   });
   c.restore();
 }
@@ -105,14 +105,16 @@ export function drawFarm(app: App, ui: Ui, r: Rect): void {
     const ripe = isRipe(pl), stage = cropStage(Math.min(1, pl.growth / cd.days), ripe);
     const spots = SPOTS[SPOT_COUNT[pl.crop!] ?? 3];
     const wind = Math.sin(app.t * 1.5 + x * 0.04 + y * 0.02) * 0.035 + Math.sin(app.t * 0.7 + x * 0.01) * 0.02;
-    const spr = sprite(`crop:${pl.crop}:${stage}:${d.season}`, CROP_BOX.w, CROP_BOX.h, CROP_BOX.ox, CROP_BOX.oy, px * 0.78, (pp) => drawCropStatic(pp, pl.crop!, stage));
+    const spr = sprite(`crop:${pl.crop}:${stage}:${d.season}`, CROP_BOX.w, CROP_BOX.h, CROP_BOX.ox, CROP_BOX.oy, px * 0.72, (pp) => drawCropStatic(pp, pl.crop!, stage));
     const bob = ripe ? Math.abs(Math.sin(app.t * 2.4 + i)) * -1.2 : 0;
+    c.save(); c.beginPath(); c.rect(x + 2, y + 1, CELL - 4, CELL - 2); c.clip();    // 作物只长在自己的格子里
     for (const [dx, dy, sc] of spots) {
-      const bx = x + CELL / 2 + dx, by = y + CELL / 2 + dy + 6 + bob;
+      const bx = x + CELL / 2 + dx, by = y + CELL / 2 + dy + 17 + bob;
       c.save(); c.translate(bx, by); c.rotate(wind * (stage + 1) * 0.7); c.translate(-bx, -by);
       blit(c, spr, bx, by, sc);
       c.restore();
     }
+    c.restore();
     if (ripe) glint(pen, x + CELL - 12, y + 12, app.t, i);
     else if (!(pl.wet || isCanalWatered(st, i) || st.weather === 'rain' || st.weather === 'storm' || st.weather === 'snow')) { drop(pen, x + 11, y + 12 + Math.sin(app.t * 3 + i) * 1.2, 4.6, '#d8d0b8'); }
   }
