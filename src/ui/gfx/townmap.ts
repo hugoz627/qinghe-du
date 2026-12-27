@@ -2,7 +2,7 @@
 import { TOWN_COLS, TOWN_ROWS } from '../../core/data/buildings';
 import { INK, Pen, rng, tone } from './pen';
 import { SEASON } from './palette';
-import { bamboo, bridge, roadPath, cloud, fenceRun, flowers, grassTuft, hills, lampPost, mist, ripple, river, rock, sky, tree, well, type Env, reeds } from './landscape';
+import { bamboo, bridge, roadSet, type RoadDef, cloud, fenceRun, flowers, grassTuft, hills, lampPost, mist, ripple, river, rock, sky, tree, well, type Env, reeds } from './landscape';
 
 export const PX = 76;         // 地块宽
 export const PY = 72;         // 地块高
@@ -69,17 +69,18 @@ export function drawTownBg(p: Pen, W: number, H: number, e: Env, PX = 76, gridW 
   p.seg(11, 100, 11, H - 40, 'rgba(255,255,255,0.35)', 2);
   // 道路：一条弯的主街从码头进镇；支路接到各户门前（左右两侧各一路相连，不拉成平行的横街）
   const main = mainRoadPts(gx0, PX, H), ms = sampleRoad(main);
-  roadPath(p, main, 15, e, 200);
+  const roads: RoadDef[] = [{ pts: main, width: 15, seed: 200 }];
   for (let i = 0; i < TOWN_COLS * TOWN_ROWS; i++) {
     const g = tileGeom(i, gx0, PX), f: [number, number] = [g.cx, g.base + 7];
     let from: [number, number];
     if (g.col === 2 || g.col === 3) from = [roadXAt(ms, f[1]), f[1] + 1];
     else { const nb = tileGeom(i + (g.col < 2 ? 1 : -1), gx0, PX); from = [nb.cx, nb.base + 7]; }
     const mid: [number, number] = [(from[0] + f[0]) / 2, Math.max(from[1], f[1]) + 5 + (i % 3) * 1.5];
-    roadPath(p, [from, mid, f], 7, e, 300 + i);
+    roads.push({ pts: [from, mid, f], width: 7, seed: 300 + i });
   }
   // 桥头：左岸水渠上的小桥，接到第 4 行第 1 列
-  { const g = tileGeom(3 * TOWN_COLS, gx0, PX), by = g.base + 8; roadPath(p, [[24, by + 4], [(24 + g.cx) / 2, by + 8], [g.cx, g.base + 7]], 8, e, 77); }
+  { const g = tileGeom(3 * TOWN_COLS, gx0, PX), by = g.base + 8; roads.push({ pts: [[24, by + 4], [(24 + g.cx) / 2, by + 8], [g.cx, g.base + 7]], width: 8, seed: 77 }); }
+  roadSet(p, roads, e);
   // 路心小广场与水井（主街第二个弯）
   { const wy = TOP + PY * 2.45, wx = roadXAt(ms, wy); p.oval(wx, wy + 6, 30, 12, tone(se.path, -0.08), INK, 2.4); p.oval(wx, wy + 5, 25, 9, tone(se.path, 0.1)); for (let k = 0; k < 9; k++) p.seg(wx - 20 + k * 5, wy + 3 + (k % 3) * 3, wx - 16 + k * 5, wy + 4 + (k % 3) * 3, 'rgba(110,80,50,0.25)', 1); well(p, wx, wy + 8, 0.82); }
   const pathY = (row: number) => TOP + row * PY + PY - 8;

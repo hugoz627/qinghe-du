@@ -154,7 +154,7 @@ export class Ui {
     }
     const size = st.size ?? 15;
     // 面板高 h-3（底下 3px 是厚度）；中文字形在 middle 基线上偏上，补 0.08×字号
-    const mid = y + off + (h - 3) / 2 + size * 0.08;
+    const mid = y + off + (h - 3) / 2 + size * 0.08 + (st.sub ? 3 : 0);
     const tcol = dis ? '#8a8270' : st.text ?? '#fff';
     if (st.sub) {
       this.text(label, x + w / 2, mid - size * 0.5 - 1, { size, color: tcol, align: 'center', base: 'middle', bold: st.bold ?? true, max: w - 8 });

@@ -65,7 +65,7 @@ export function drawTitleStatic(p: Pen, g: TitleGeom): void {
 }
 
 /** 动态层：云、水纹、薄雾、船、灯笼光、飞鸟、芦苇与垂柳。 */
-export function drawTitleLive(p: Pen, g: TitleGeom, t: number): { bx: number; by: number } {
+export function drawTitleLive(p: Pen, g: TitleGeom, t: number, onBoat?: (bx: number, by: number) => void): { bx: number; by: number } {
   const { W, bank, water, dockX } = g;
   // 云
   for (let i = 0; i < 4; i++) { const x = ((t * (3 + i) + i * 190) % (W + 200)) - 100, y = 40 + i * 26; p.oval(x, y, 54 + i * 8, 9, 'rgba(255,255,255,0.7)'); p.oval(x + 24, y - 6, 36, 8, 'rgba(255,255,255,0.8)'); }
@@ -73,10 +73,10 @@ export function drawTitleLive(p: Pen, g: TitleGeom, t: number): { bx: number; by
   const c = p.c; c.save(); c.beginPath(); c.rect(0, water + 2, W, bank - water - 2); c.clip();
   for (let i = 0; i < 26; i++) { const wy = water + 8 + ((i * 17) % (bank - water - 14)), wx = ((i * 71 + t * (8 + (i % 4) * 3)) % (W + 40)) - 20, wl = 8 + (i % 4) * 4; p.path(`M${wx} ${wy} q${wl / 4} -2.4 ${wl / 2} 0 t${wl / 2} 0`, undefined, 'rgba(255,255,255,0.62)', 1.5); }
   // 船 + 倒影
-  const bx = W * (g.W > 600 ? 0.6 : 0.78) + Math.sin(t * 0.35) * 10, by = water + (bank - water) * 0.52 + Math.sin(t * 1.3) * 1.6;
-  c.save(); c.translate(0, 2 * (by + 12.4)); c.scale(1, -1); c.globalAlpha = 0.24; boat(p, bx + Math.sin(t * 2) * 1.2, by, 1.15, true); c.restore();
+  const bx = W * (g.W > 600 ? 0.6 : 0.84) + Math.sin(t * 0.35) * 10, by = water + (bank - water) * 0.52 + Math.sin(t * 1.3) * 1.6;
+  c.save(); c.translate(0, 2 * (by + 12.4)); c.scale(1, -1); c.globalAlpha = 0.24; boat(p, bx + Math.sin(t * 2) * 1.2, by, 1.15, true); onBoat?.(bx + Math.sin(t * 2) * 1.2, by); c.restore();
   p.oval(bx - 2, by + 12.8, 40, 4.2, 'rgba(255,255,255,0.45)'); p.oval(bx - 2, by + 12.8, 30, 2.6, 'rgba(60,120,150,0.35)');
-  boat(p, bx, by, 1.15, true);
+  boat(p, bx, by, 1.15, true); onBoat?.(bx, by);
   const bx2 = W * 0.9 - Math.sin(t * 0.3) * 8, by2 = water + 28 + Math.sin(t * 1.1 + 1) * 1.2;
   boat(p, bx2, by2, 0.7, false);
   c.restore();

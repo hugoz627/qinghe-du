@@ -71,22 +71,36 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
     return [road[k - 1][0] + (road[k][0] - road[k - 1][0]) * f, road[k - 1][1] + (road[k][1] - road[k - 1][1]) * f, m < roadLen ? 1 : -1];
   };
   const present = RESIDENTS.filter((rr) => st.residents[rr.id].present);
+  const kk = SS / SPRITE_SCALE;
+  const blds: { cx: number; base: number; id: string }[] = [];
+  st.buildings.forEach((b, i) => { if (b && tileRow(i) < rows) { const g = tileGeom(i, gx0, PXt); blds.push({ cx: g.cx, base: g.base, id: b.id }); } });
+  const wellY = TOP + PY * 2.45 + 9, wellX = road[Math.max(0, road.findIndex((q) => q[1] >= TOP + PY * 2.45))][0];
+  const restSlots: [number, number][] = [[-30, 7], [30, 7], [-14, 15], [16, 16], [0, 21]];
+  let restN = 0;
   const folks = present.map((rr, k) => {
     const rs = st.residents[rr.id];
-    const home = rs.post ? st.buildings.findIndex((b, i) => b && b.id === rs.post && b.level > 0 && tileRow(i) < rows) : -1;
+    const home = rs.post && rs.post !== 'farm' ? st.buildings.findIndex((b, i) => b && b.id === rs.post && b.level > 0 && tileRow(i) < rows) : -1;
     let x: number, y: number, dir = 1; let pose: Pose = 'walk';
     if (home >= 0) {
-      const g = tileGeom(home, gx0, PXt);
-      x = g.cx + 26 * SS / SPRITE_SCALE * (k % 2 ? 1 : -1); y = g.base + 9; pose = 'work'; dir = k % 2 ? -1 : 1;
-    } else if (rs.post === 'farm' || k % 3 === 2) { // 歇着：坐在井边石沿上
-      const wy = TOP + PY * 2.45 + 9, wx = at(0)[0] * 0 + road[Math.max(0, road.findIndex((q) => q[1] >= TOP + PY * 2.45))][0];
-      x = wx + (k % 2 ? 22 : -22) + (k % 3) * 3; y = wy + (k % 3) * 2; pose = 'rest'; dir = k % 2 ? -1 : 1;
+      const g = tileGeom(home, gx0, PXt), id = st.buildings[home]!.id;
+      // 各人有各人的站位：门前偏一侧；磨坊水车在左，所以站右；码头站在广场正中
+      const side = id === 'mill' ? 1 : id === 'dock' ? 0.25 : (k % 2 ? 1 : -1);
+      x = g.cx + side * 24 * kk; y = g.base + 12; pose = 'work'; dir = side >= 0 ? -1 : 1;
+    } else if (rs.post === 'farm' || k % 3 === 2) { // 歇着：围着水井，各占一个座
+      const sl = restSlots[restN++ % restSlots.length];
+      x = wellX + sl[0]; y = wellY + sl[1]; pose = 'rest'; dir = sl[0] > 0 ? -1 : 1;
     } else {
       const d = app.t * (9 + (k % 3) * 2) + (k / Math.max(1, present.length)) * roadLen * 2;
-      const q = at(d); x = q[0] + (k % 2 ? 6 : -6); y = q[1] + 2; dir = q[2];
+      const q = at(d); x = q[0] + (k % 2 ? 7 : -7); y = q[1] + 2; dir = q[2];
     }
     return { id: rr.id, x, y, dir, pose };
   });
+  // 不被建筑挡住：落在某座建筑身后的，挪到它门前；再把挨得太近的人推开
+  for (const f of folks) for (const b of blds) if (Math.abs(f.x - b.cx) < 30 * kk && f.y > b.base - 38 * kk && f.y < b.base + 8) f.y = b.base + 12;
+  for (let it = 0; it < 4; it++) for (let a1 = 0; a1 < folks.length; a1++) for (let b1 = a1 + 1; b1 < folks.length; b1++) {
+    const A = folks[a1], B = folks[b1], dx = B.x - A.x;
+    if (Math.abs(dx) < 15 && Math.abs(B.y - A.y) < 9) { const push = (15 - Math.abs(dx)) / 2 + 0.5, sg = dx >= 0 ? 1 : -1; A.x -= sg * push; B.x += sg * push; }
+  }
   // ---- 按 y 排序后前后遮挡：建筑、空地景物、居民一起排
   type Item = { y: number; draw: () => void };
   const items: Item[] = [];

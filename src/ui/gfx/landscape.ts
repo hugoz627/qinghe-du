@@ -148,19 +148,22 @@ export function cobble(p: Pen, x: number, y: number, w: number, h: number, e: En
     }
   }
 }
-/** 石板路：沿折线画一条带描边的路，边缘有碎石，路面有石缝。pts 为路中线折点（平滑）。 */
-export function roadPath(p: Pen, pts: [number, number][], width: number, e: Env, seed: number): void {
-  const se = SEASON[e.season], r = rng(seed);
+export interface RoadDef { pts: [number, number][]; width: number; seed: number }
+/** 一组路一起画：先统一描边，再统一铺路面，路与路相接处没有断节。 */
+export function roadSet(p: Pen, roads: RoadDef[], e: Env): void {
+  const se = SEASON[e.season];
   const base = e.festive ? '#b8a890' : e.season === 3 ? '#eceae4' : se.path;
-  const d = pts.map((q, i) => (i === 0 ? `M${q[0]} ${q[1]}` : i === 1 ? `L${q[0]} ${q[1]}` : `L${q[0]} ${q[1]}`)).join(' ');
-  const sm = smooth(pts);
-  p.line(sm, INK, width + 5); p.line(sm, tone(base, -0.16), width + 1.6); p.line(sm, base, width - 2);
-  p.line(sm, tone(base, 0.14), width - 7);
-  // 石缝与碎石
-  const seg = sampleSmooth(pts, 12);
-  for (let i = 0; i < seg.length; i++) { const [x, y] = seg[i]; p.seg(x - 1, y - width * 0.3 + (r() - 0.5) * 3, x + 3, y - width * 0.3 + 4 + (r() - 0.5) * 3, 'rgba(110,80,50,0.3)', 1.1); if (r() < 0.5) p.seg(x + 2, y + width * 0.1, x + 4, y + width * 0.1 + 3, 'rgba(110,80,50,0.3)', 1); }
-  void d;
+  const sms = roads.map((r) => smooth(r.pts));
+  roads.forEach((r, i) => p.line(sms[i], INK, r.width + 5));
+  roads.forEach((r, i) => p.line(sms[i], tone(base, -0.16), r.width + 1.6));
+  roads.forEach((r, i) => p.line(sms[i], base, r.width - 2));
+  roads.forEach((r, i) => p.line(sms[i], tone(base, 0.14), r.width - 7));
+  roads.forEach((r) => {
+    const rr = rng(r.seed), seg = sampleSmooth(r.pts, 12);
+    for (let i = 0; i < seg.length; i++) { const [x, y] = seg[i]; p.seg(x - 1, y - r.width * 0.3 + (rr() - 0.5) * 3, x + 3, y - r.width * 0.3 + 4 + (rr() - 0.5) * 3, 'rgba(110,80,50,0.3)', 1.1); if (rr() < 0.5) p.seg(x + 2, y + r.width * 0.1, x + 4, y + r.width * 0.1 + 3, 'rgba(110,80,50,0.3)', 1); }
+  });
 }
+export function roadPath(p: Pen, pts: [number, number][], width: number, e: Env, seed: number): void { roadSet(p, [{ pts, width, seed }], e); }
 function smooth(pts: [number, number][]): string {
   let s = `M${pts[0][0]} ${pts[0][1]}`;
   for (let i = 1; i < pts.length - 1; i++) { const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2; s += ` Q${pts[i][0]} ${pts[i][1]} ${mx} ${my}`; }

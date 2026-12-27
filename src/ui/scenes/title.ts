@@ -64,13 +64,13 @@ export function drawTitle(app: App, ui: Ui): void {
   const g = titleGeom(W, H);
   const px = app.scale * app.dpr;
   blit(c, sprite(`title:${Math.round(W)}x${Math.round(H)}`, W, H, 0, 0, px, (pp) => drawTitleStatic(pp, g)), 0, 0);
-  const boatAt = drawTitleLive(p, g, t);
-  // 人物：陆归舟立在船上撑篙，阿拾在岸边提着竹篓，主角站在岸上
   const big = W > 600 ? 1.15 : 1;
-  drawFigure(p, 'lugui', boatAt.bx + 6, boatAt.by - 2, 74 * big, { pose: 'work', t, dir: -1, expr: 'calm', seed: 3 });
+  // 船夫站在船尾甲板上（篷在船中），倒影里也有他
+  drawTitleLive(p, g, t, (bx, by) => drawFigure(p, 'lugui', bx - 27 * 1.15, by + 0.5, 70 * big, { pose: 'work', t, dir: 1, expr: 'calm', seed: 3 }));
+  // 人物：陆归舟立在船上撑篙，阿拾在岸边提着竹篓，主角站在岸上
   const hero = Math.round(150 * big), by = g.bank + 12 + (W > 600 ? 0 : 0);
-  drawFigure(p, 'ashi', W * (W > 600 ? 0.36 : 0.44), by - 2, hero * 0.72, { pose: 'idle', t, dir: -1, expr: 'calm', seed: 1 });
-  drawFigure(p, 'guanshi', W * (W > 600 ? 0.45 : 0.64), by, hero, { pose: 'idle', t, dir: -1, expr: 'calm', seed: 5 });
+  drawFigure(p, 'ashi', W * (W > 600 ? 0.36 : 0.42), by - 2, hero * 0.72, { pose: 'idle', t, dir: -1, expr: 'calm', seed: 1 });
+  drawFigure(p, 'guanshi', W * (W > 600 ? 0.45 : 0.6), by, hero, { pose: 'idle', t, dir: -1, expr: 'calm', seed: 5 });
   { const ws = sprite(`willow:${Math.round(W)}`, W, 250, 0, 12, px, (pp) => drawTitleWillow(pp, g, 0)); c.save(); c.transform(1, 0, Math.sin(t * 1.1) * 0.03, 1, 0, 0); blit(c, ws, 0, 12); c.restore(); }
   drawLogo(p, W / 2, 34 + app.safeTop, W > 600 ? 1.3 : 1.12, t);
 

@@ -239,14 +239,15 @@ function handTargets(L: Look, o: FigOpts, R: Rig, ph: number, bust: boolean, ny:
   const s1 = Math.sin(ph), c1 = Math.cos(ph);
   const sw = L.sw, hip = R.hip;
   const sh = ny + 5;
-  let l: V = { x: -sw - 3 - (walk ? s1 * 2 : 0), y: ny + 30 * L.H + (walk ? s1 * 6 : 0) }, r: V = { x: sw + 3 + (walk ? s1 * 2 : 0), y: ny + 30 * L.H - (walk ? s1 * 6 : 0) };
+  const hang = sh + 29.5 * L.H * 0.92;                 // 自然下垂：肩到腕几乎伸直，肘微弯
+  let l: V = { x: -sw - 2.5 - (walk ? s1 * 2 : 0), y: hang + (walk ? s1 * 5 : 0) }, r: V = { x: sw + 2.5 + (walk ? s1 * 2 : 0), y: hang - (walk ? s1 * 5 : 0) };
   let front = false, grip = { x: sw + 8, y: ny + 20 }, ang = 0.1;
   const k = (a: number) => a * L.H;
   const prop = L.prop === 'scroll' ? 'book' : L.prop;
   if (L.prop === 'scroll' && !work) {
-    // 管事：右手托着文书于胸前，左手自然垂在腰侧按着旧钥匙
-    const rr: V = { x: 8, y: ny + 25 }, ll: V = { x: -L.hw * 0.95 - 3, y: hip + 6 + (walk ? s1 * 2 : 0) };
-    return { l: ll, r: bust ? { x: -8, y: ny + 27 } : rr, front: true, grip: bust ? { x: 0, y: ny + 26 } : { x: 9, y: ny + 22 }, ang: 0 };
+    // 管事：左手自然下垂，右手在腰侧托着账册（肩、肘、腕顺着身侧走）
+    const ledger: V = bust ? { x: sw - 6, y: ny + 27 } : { x: sw - 1, y: hip - 3 };
+    return { l: { x: -sw - 2, y: hang + (walk ? s1 * 4 : 0) }, r: ledger, front: true, grip: { x: ledger.x + 1, y: ledger.y - 1 }, ang: 0 };
   }
   if (bust) {
     // 胸像：双手在胸前拿着各自的东西
@@ -280,7 +281,7 @@ function handTargets(L: Look, o: FigOpts, R: Rig, ph: number, bust: boolean, ny:
     case 'basket': {
       if (work) { const dn = Math.sin(ph) * 0.5 + 0.5; r = { x: 10 + dn * 6, y: hip + 2 + dn * 4 - (1 - dn) * 14 }; l = { x: -9, y: ny + 28 }; return { l, r, front: true, grip: r, ang: 0 }; }
       if (rest) { return { l: { x: -9, y: hip - 6 }, r: { x: 11, y: hip - 10 }, front: true, grip: { x: 12, y: hip - 12 }, ang: 0 }; }
-      return { l: { x: -sw + 1, y: ny + 16 + (walk ? s1 * 2 : 0) }, r: { x: sw - 1, y: ny + 27 - (walk ? s1 * 6 : 0) }, front: false, grip: { x: 0, y: 0 }, ang: 0 };
+      return { l, r, front: false, grip: { x: 0, y: 0 }, ang: 0 };
     }
     case 'pole': {
       if (work) { ang = Math.sin(ph) * 0.28 - 0.1; grip = { x: sw + 3 + Math.sin(ph) * 3, y: ny + 12 }; r = grip; l = { x: grip.x - 3 + Math.sin(ph) * 3, y: ny + 33 }; return { l, r, front: true, grip, ang }; }
@@ -330,8 +331,8 @@ function drawProp(p: Pen, L: Look, h: Hands, o: FigOpts, U: number, ph: number, 
       p.at(grip.x, grip.y, 1, () => { p.c.rotate(ang); stick(bust ? 30 : 46, bust ? -58 : -64, '#d3bd82', 3); for (const yy of [14, -20, -46]) p.seg(-1.6, yy, 1.6, yy, '#8a6a3a', lw(2)); });
       break;
     case 'basket': {
-      if (!bust && o.pose !== 'work') break;
       const g = h.r;
+      if (!bust && o.pose !== 'work') { p.at(g.x, g.y + 1, 1, () => { p.path('M-2 2 q-4 -8 -1 -13 M0 2 q1 -9 5 -11 M1 2 q5 -5 8 -8', undefined, '#4f9f45', lw(2.6)); p.path('M-2 2 q-4 -8 -1 -13 M0 2 q1 -9 5 -11 M1 2 q5 -5 8 -8', undefined, '#8fd05a', lw(1.2)); p.circle(-3, -12, 2.2, '#f2a0a8', INK, lw(1)); }); break; }
       if (o.pose === 'work') p.at(g.x + 2, g.y + 2, 1, () => { p.c.rotate(0); p.path('M-3 -4 q4 -8 8 -2 q1 4 -2 6 Z', undefined, '#6fb04e', lw(3)); });
       if (bust) { p.at(g.x - 5, g.y + 2, 1, () => { p.path('M-9 0 Q-11 10 -5 12 H6 Q12 10 10 0 Z', p.vgrad(0, 12, '#e6c47c', '#a88040'), INK, lw(2.2)); p.path('M-5 0 q-2 -9 3 -10 M2 0 q1 -9 6 -7', undefined, '#6fb04e', lw(2.6)); p.circle(-1, -3, 2.4, '#f2a0a8', INK, lw(1)); }); }
       break;
@@ -349,9 +350,9 @@ function drawProp(p: Pen, L: Look, h: Hands, o: FigOpts, U: number, ph: number, 
         for (const x of [-9, -4.5, 0, 4.5, 9]) { p.seg(x, -5, x, 6, 'rgba(70,40,20,0.75)', lw(0.9)); p.circle(x, -2.6, 1.9, GOLD.mid, INK, lw(1)); p.circle(x + (x > 0 ? -0.4 : 0.4), 3, 1.9, GOLD.hi, INK, lw(1)); } });
       break;
     }
-    case 'scroll': {
-      const g = h.grip;
-      p.at(g.x, g.y - 1, bust ? 1.3 : 1, () => { p.rect(-13, -5, 26, 10, 5, p.vgrad(-5, 10, '#fbf3dc', '#d8c694'), INK, lw(2)); p.circle(-13, 0, 5, '#efe2bc', INK, lw(1.8)); p.circle(-13, 0, 2, '#b89b62'); p.seg(3, -5, 3, 5, '#c8402e', lw(2.4)); p.circle(15, 7, 2, GOLD.mid, INK, lw(1)); p.seg(15, 7, 15, 12, '#b8402e', lw(1.4)); });
+    case 'scroll': { // 账册：窄长的线装册，拿在手里，另挂一把旧钥匙
+      const g = h.r;
+      p.at(g.x + 1, g.y - 4, bust ? 1.25 : 1, () => { p.rect(-5.4, -8, 10.8, 15, 1.6, p.vgrad(-8, 15, '#6a8fa8', '#41647c'), INK, lw(1.8)); p.rect(-4, -6.4, 7.4, 12, 1, '#f3e8c8'); p.seg(-4, -2, 3.4, -2, '#8a7a5a', lw(0.9)); p.seg(-4, 1.4, 3.4, 1.4, '#8a7a5a', lw(0.9)); p.seg(-5.4, -4, -5.4, 4, '#e8d9b0', lw(1.6)); });
       break;
     }
     case 'book': {
