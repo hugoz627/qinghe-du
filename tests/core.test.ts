@@ -112,11 +112,13 @@ describe('仓与买卖', () => {
   it('仓容限制入库，溢出丢弃', () => {
     const st = fresh();
     const cap = storageCap(st);
+    expect(addItem(st, 'su', cap + 50)).toBe(cap - 20); // 开局带 20 份官粮
+    st.items = {};
     expect(addItem(st, 'su', cap + 50)).toBe(cap);
     expect(addItem(st, 'su', 5)).toBe(0);
   });
   it('takeItem 对不存在的物品不产生 NaN', () => {
-    const st = fresh();
+    const st = fresh(); st.items = {};
     expect(takeItem(st, 'ghost', 0)).toBe(true);
     expect(Number.isNaN(st.items['ghost'])).toBe(false);
     expect(takeItem(st, 'su', 3)).toBe(false);
@@ -132,7 +134,7 @@ describe('仓与买卖', () => {
     expect(st.sold['su']).toBeUndefined();
   });
   it('订单交付', () => {
-    const st = fresh();
+    const st = fresh(); st.items = {};
     st.orders.push({ id: 1, who: '测试', item: 'su', n: 5, deadline: 99, reward: 60, fame: 2 });
     expect(fillOrder(st, 1)).toBe(false);
     addItem(st, 'su', 5);

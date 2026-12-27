@@ -25,7 +25,7 @@ export function newGame(mode: Mode, seed: number, realNow = 0): GameState {
   for (const r of RESIDENTS) residents[r.id] = { present: false, level: 1, trust: 10, post: null, story: 0 };
   const st: GameState = {
     version: STATE_VERSION, mode, seed: rngSeed, rng: rngSeed, day: 0, weather: 'sunny', weatherDay: -1,
-    coin: 150, items: { wood: 20, stone: 10, fert: 2 }, morale: 60, fame: 0, pop: 6, learning: 0, starve: 0,
+    coin: 150, items: { wood: 20, stone: 10, fert: 2, su: 20 }, morale: 60, fame: 0, pop: 6, learning: 0, starve: 0,
     plots, buildings: new Array(TOWN_TILES).fill(null), residents,
     chapter: 0, chapterStage: 'intro', choices: {}, flags: {}, priceMods: [], sold: {},
     orders: [], orderSeq: 1,

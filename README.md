@@ -44,3 +44,11 @@ npx vite preview          # 打开提示的地址；手机竖屏优先，电脑�
 - 游戏名集中在 `src/core/brand.ts`，改一处即可。
 - 农历换算不依赖 `Intl`：`scripts/gen-lunar-table.mjs` 用天文算法生成 1990–2100 年的速查表，测试对照已公布的春节日期（2020–2036）。
 - 微信端在 Node 里用模拟的 `wx` 做了冒烟测试，**没有**在真实的微信开发者工具或真机上验证，详见 [docs/wechat.md](docs/wechat.md)。
+
+## 截图（手机竖屏 390×844，网页版）
+
+| 标题 | 农田 | 小镇 | 春节 |
+|---|---|---|---|
+| ![](docs/screenshots/01-title.png) | ![](docs/screenshots/03-farm.png) | ![](docs/screenshots/04b-town.png) | ![](docs/screenshots/09-town-spring.png) |
+
+更多见 [docs/screenshots](docs/screenshots)。
