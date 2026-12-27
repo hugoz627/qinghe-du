@@ -107,7 +107,11 @@ test('春节：体验模式可开启并逐日跳转，小玩法可完成且奖�
   expect(await has(page, '体验模式')).toBe(true);
   await click(page, 'tab:quest'); await click(page, 'qtab:1');
   await clickScroll(page, 'stage:spring:chunlian');
-  for (let i = 0; i < 5; i++) { await click(page, 'quiz:0'); await click(page, 'quiz:next'); }
+  // 对联小测：按固定种子出题；每题依次试各选项，直到出现"下一题"（答对才会出现）
+  for (let i = 0; i < 5; i++) {
+    for (let k = 0; k < 4 && !(await has(page, 'quiz:next')); k++) if (await has(page, 'quiz:' + k)) await click(page, 'quiz:' + k);
+    await click(page, 'quiz:next');
+  }
   await click(page, 'play:done');
   let st = await state(page);
   expect(st.festival.years.spring).toBeDefined();
