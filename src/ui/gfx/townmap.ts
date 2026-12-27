@@ -11,10 +11,37 @@ export const MAP_W = TOWN_COLS * PX + 10;   // 基准宽度 390
 export const MAP_H = TOP + TOWN_ROWS * PY + 18;
 export const SPRITE_SCALE = 0.64;
 
-/** 地块 i 的中心偏移（地图坐标，gx0 为地块区左缘）；base 是建筑落脚点 */
+/** 地块 i 的落脚点（地图坐标，gx0 为地块区左缘）：同一行里前后、左右错落，不排成一条线。 */
 export function tileGeom(i: number, gx0: number, px = PX): { cx: number; base: number; col: number; row: number } {
   const col = i % TOWN_COLS, row = Math.floor(i / TOWN_COLS);
-  return { cx: gx0 + col * px + px / 2, base: TOP + row * PY + PY - 12, col, row };
+  let jx = (((i * 37 + 11) % 5) - 2) * 3.2;
+  if (col === 0) jx = Math.abs(jx) + 2; else if (col === TOWN_COLS - 1) jx = -Math.abs(jx) - 2;
+  const stagger = row % 2 ? (col >= 3 ? -7 : 7) * (px / PX) : 0;
+  const jy = (((i * 53 + 5) % 7) - 3) * 2.8;
+  return { cx: gx0 + col * px + px / 2 + jx + stagger, base: TOP + row * PY + PY - 12 + jy, col, row };
+}
+/** 主街中线折点：从码头前进镇，弯弯地向南，沿第 3、4 列之间。 */
+export function mainRoadPts(gx0: number, px: number, H: number): [number, number][] {
+  const xb = gx0 + 3 * px, d = tileGeom(2, gx0, px);
+  return [[d.cx + 4, d.base + 8], [xb - 2, TOP + PY * 1.25], [xb + 12, TOP + PY * 2.0], [xb - 10, TOP + PY * 2.9], [xb + 12, TOP + PY * 3.9], [xb - 8, TOP + PY * 4.8], [xb + 6, TOP + PY * 5.5], [xb, H - 22]];
+}
+/** 沿折线（与绘制同样的二次平滑）取密集采样点 */
+export function sampleRoad(pts: [number, number][], per = 8): [number, number][] {
+  const out: [number, number][] = [];
+  let [cx, cy] = pts[0];
+  out.push([cx, cy]);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+    for (let k = 1; k <= per; k++) { const t = k / per, u = 1 - t; out.push([u * u * cx + 2 * u * t * pts[i][0] + t * t * mx, u * u * cy + 2 * u * t * pts[i][1] + t * t * my]); }
+    cx = mx; cy = my;
+  }
+  const l = pts[pts.length - 1]; out.push([l[0], l[1]]);
+  return out;
+}
+/** 主街在高度 y 处的 x */
+export function roadXAt(samples: [number, number][], y: number): number {
+  for (let i = 1; i < samples.length; i++) if (samples[i][1] >= y) { const a = samples[i - 1], b = samples[i], t = (y - a[1]) / Math.max(0.001, b[1] - a[1]); return a[0] + (b[0] - a[0]) * Math.max(0, Math.min(1, t)); }
+  return samples[samples.length - 1][0];
 }
 export function gridX0(w: number, px = PX): number { return (w - TOWN_COLS * px) / 2; }
 
@@ -40,21 +67,24 @@ export function drawTownBg(p: Pen, W: number, H: number, e: Env, PX = 76, gridW 
   // 左侧水渠（从江面引下来）
   p.rect(6, 94, 18, H - 120, 6, p.vgrad(94, H, se.water[0], se.water[1]), INK, 2.6);
   p.seg(11, 100, 11, H - 40, 'rgba(255,255,255,0.35)', 2);
-  // 道路：每行屋前一条略带起伏的石板路 + 中央一条竖路（绕过水井）
-  const pathY = (row: number) => TOP + row * PY + PY - 8;
-  const wob = (row: number, x: number) => Math.sin(x * 0.021 + row * 1.7) * 2.6;
-  for (let row = 0; row < TOWN_ROWS; row++) {
-    const pts: [number, number][] = [];
-    for (let x = 26; x <= W - 10; x += 38) pts.push([x, pathY(row) + 5 + wob(row, x)]);
-    roadPath(p, pts, 12, e, 100 + row);
+  // 道路：一条弯的主街从码头进镇；支路接到各户门前（左右两侧各一路相连，不拉成平行的横街）
+  const main = mainRoadPts(gx0, PX, H), ms = sampleRoad(main);
+  roadPath(p, main, 15, e, 200);
+  for (let i = 0; i < TOWN_COLS * TOWN_ROWS; i++) {
+    const g = tileGeom(i, gx0, PX), f: [number, number] = [g.cx, g.base + 7];
+    let from: [number, number];
+    if (g.col === 2 || g.col === 3) from = [roadXAt(ms, f[1]), f[1] + 1];
+    else { const nb = tileGeom(i + (g.col < 2 ? 1 : -1), gx0, PX); from = [nb.cx, nb.base + 7]; }
+    const mid: [number, number] = [(from[0] + f[0]) / 2, Math.max(from[1], f[1]) + 5 + (i % 3) * 1.5];
+    roadPath(p, [from, mid, f], 7, e, 300 + i);
   }
-  const vx = gx0 + 3 * PX;
-  roadPath(p, [[vx - 4, TOP + 6], [vx + 3, TOP + PY * 1.5], [vx - 3, TOP + PY * 3], [vx + 4, TOP + PY * 4.5], [vx, H - 22]], 13, e, 200);
-  // 小品：桥、井、石、灯、栅栏、竹
-  bridge(p, 2, pathY(2) + 12, 28);
-  well(p, gx0 + 3 * PX + 1, pathY(2) + 2, 0.85);
-  lampPost(p, gx0 + 3 * PX - 20, pathY(1) + 8, 0.8, e.festive, 0);
-  lampPost(p, gx0 + 3 * PX + 22, pathY(4) + 8, 0.8, e.festive, 0);
+  // 桥头：左岸水渠上的小桥，接到第 4 行第 1 列
+  { const g = tileGeom(3 * TOWN_COLS, gx0, PX), by = g.base + 8; roadPath(p, [[24, by + 4], [(24 + g.cx) / 2, by + 8], [g.cx, g.base + 7]], 8, e, 77); }
+  // 路心小广场与水井（主街第二个弯）
+  { const wy = TOP + PY * 2.45, wx = roadXAt(ms, wy); p.oval(wx, wy + 6, 30, 12, tone(se.path, -0.08), INK, 2.4); p.oval(wx, wy + 5, 25, 9, tone(se.path, 0.1)); for (let k = 0; k < 9; k++) p.seg(wx - 20 + k * 5, wy + 3 + (k % 3) * 3, wx - 16 + k * 5, wy + 4 + (k % 3) * 3, 'rgba(110,80,50,0.25)', 1); well(p, wx, wy + 8, 0.82); }
+  const pathY = (row: number) => TOP + row * PY + PY - 8;
+  bridge(p, 2, tileGeom(3 * TOWN_COLS, gx0, PX).base + 14, 28);
+  { const a1 = roadXAt(ms, TOP + PY * 1.5), a2 = roadXAt(ms, TOP + PY * 4.3); lampPost(p, a1 + 14, TOP + PY * 1.5 + 4, 0.8, e.festive, 0); lampPost(p, a2 - 14, TOP + PY * 4.3 + 4, 0.8, e.festive, 0); }
   rock(p, W - 16, pathY(3) + 14, 0.8); rock(p, 40, H - 30, 0.7);
   fenceRun(p, 30, H - 12, W - 60, e);
   for (let i = 0; i < 4; i++) bamboo(p, W - 14 - i * 12, TOP + 40 + i * 6, 0.6, e, i, 0);

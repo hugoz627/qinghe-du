@@ -13,9 +13,10 @@ import { setLW } from '../app';
 import { blit, sprite } from '../gfx/cache';
 import { drawBuildingAnim, drawBuildingStatic, SPRITE_BOX } from '../gfx/buildings';
 import { drawFigure, drawPortrait, type Pose } from '../gfx/people';
-import { INK, Pen } from '../gfx/pen';
+import { INK, Pen, tone } from '../gfx/pen';
 import { GOLD, WOOD } from '../gfx/palette';
-import { gridX0, drawLockedFog, drawTownBg, drawTownLive, MAP_H, MAP_W, PX, PY, SPRITE_SCALE, tileGeom, TOP } from '../gfx/townmap';
+import { FILLER_BOX, FILLER_KINDS, drawFiller } from '../gfx/fillers';
+import { gridX0, drawLockedFog, mainRoadPts, sampleRoad, drawTownBg, drawTownLive, MAP_H, MAP_W, PX, PY, SPRITE_SCALE, tileGeom, TOP } from '../gfx/townmap';
 import { flowers, grassTuft, tree, type Env } from '../gfx/landscape';
 import { C, type Rect, type Ui } from '../ui';
 import { drawSidePanel } from './sidepanel';
@@ -58,26 +59,37 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   drawTownLive(p, W, env, app.t, gx0, PXt);
   const rows = openTownRows(st);
   const buildMode = app.buildMode;
-  const nowRow = (row: number) => row;
 
-  // 居民：先算出每人的位置，按 y 排序后与建筑交错绘制
-  const folks = RESIDENTS.filter((rr) => st.residents[rr.id].present).map((rr, k) => {
+  // ---- 居民：沿主街与支路走动；做工的站在自家门前；歇着的坐在井边。个头按"门高左右"。
+  const FH = 27 * Math.sqrt(SS / SPRITE_SCALE);
+  const road = sampleRoad(mainRoadPts(gx0, PXt, MAP_H), 10);
+  let roadLen = 0; const cum = [0];
+  for (let k = 1; k < road.length; k++) { roadLen += Math.hypot(road[k][0] - road[k - 1][0], road[k][1] - road[k - 1][1]); cum.push(roadLen); }
+  const at = (d: number): [number, number, number] => { // 距离 d（往返）处的位置与朝向
+    const m = d % (roadLen * 2), s2 = m < roadLen ? m : roadLen * 2 - m; let k = 1; while (k < cum.length - 1 && cum[k] < s2) k++;
+    const f = (s2 - cum[k - 1]) / Math.max(0.001, cum[k] - cum[k - 1]);
+    return [road[k - 1][0] + (road[k][0] - road[k - 1][0]) * f, road[k - 1][1] + (road[k][1] - road[k - 1][1]) * f, m < roadLen ? 1 : -1];
+  };
+  const present = RESIDENTS.filter((rr) => st.residents[rr.id].present);
+  const folks = present.map((rr, k) => {
     const rs = st.residents[rr.id];
     const home = rs.post ? st.buildings.findIndex((b, i) => b && b.id === rs.post && b.level > 0 && tileRow(i) < rows) : -1;
     let x: number, y: number, dir = 1; let pose: Pose = 'walk';
     if (home >= 0) {
       const g = tileGeom(home, gx0, PXt);
-      x = g.cx + 30 * SS / SPRITE_SCALE + Math.sin(app.t * 0.5 + k) * 3; y = g.base + 6; pose = 'work'; dir = -1;
-    } else if (k % 3 === 2) { // 歇着：坐在井边石上
-      const g = tileGeom(2 * TOWN_COLS + 3, gx0, PXt); x = g.cx - 40 + (k % 2) * 16; y = g.base + 8; pose = 'rest'; dir = 1;
+      x = g.cx + 26 * SS / SPRITE_SCALE * (k % 2 ? 1 : -1); y = g.base + 9; pose = 'work'; dir = k % 2 ? -1 : 1;
+    } else if (rs.post === 'farm' || k % 3 === 2) { // 歇着：坐在井边石沿上
+      const wy = TOP + PY * 2.45 + 9, wx = at(0)[0] * 0 + road[Math.max(0, road.findIndex((q) => q[1] >= TOP + PY * 2.45))][0];
+      x = wx + (k % 2 ? 22 : -22) + (k % 3) * 3; y = wy + (k % 3) * 2; pose = 'rest'; dir = k % 2 ? -1 : 1;
     } else {
-      const row = (k * 2 + 1) % TOWN_ROWS, y0 = TOP + row * PY + PY - 2;
-      const span = W - 80, ph = (app.t * (10 + k) + k * 97) % (span * 2);
-      x = 40 + (ph < span ? ph : span * 2 - ph); dir = ph < span ? 1 : -1; y = y0;
+      const d = app.t * (9 + (k % 3) * 2) + (k / Math.max(1, present.length)) * roadLen * 2;
+      const q = at(d); x = q[0] + (k % 2 ? 6 : -6); y = q[1] + 2; dir = q[2];
     }
-    return { id: rr.id, x, y, dir, pose, row: Math.max(0, Math.min(TOWN_ROWS - 1, Math.floor((y - TOP) / PY))) };
+    return { id: rr.id, x, y, dir, pose };
   });
-
+  // ---- 按 y 排序后前后遮挡：建筑、空地景物、居民一起排
+  type Item = { y: number; draw: () => void };
+  const items: Item[] = [];
   for (let row = 0; row < TOWN_ROWS; row++) {
     for (let col = 0; col < TOWN_COLS; col++) {
       const i = row * TOWN_COLS + col;
@@ -85,29 +97,30 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
       const open = row < rows;
       const b = st.buildings[i];
       if (open && b) {
-        const L = b.level;
-        const spr = sprite(`b:${b.id}:${L}:${env.season}:${env.festive}`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, px * SS, (pp) => drawBuildingStatic(pp, b.id, { L, season: env.season, festive: env.festive }));
-        p.oval(g.cx, g.base + 2, 44 * SS / SPRITE_SCALE, 11 * SS / SPRITE_SCALE, 'rgba(120,90,50,0.16)'); p.oval(g.cx, g.base + 1, 34 * SS / SPRITE_SCALE, 7.5 * SS / SPRITE_SCALE, 'rgba(235,215,160,0.35)');
-        const sel = app.sel.tile === i;
-        if (sel) { p.oval(g.cx, g.base + 2, 40 * SS / SPRITE_SCALE, 12 * SS / SPRITE_SCALE, 'rgba(255,214,90,0.5)', GOLD.mid, 2.4); }
-        blit(c, spr, g.cx, g.base, SS);
-        p.at(g.cx, g.base, SS, () => drawBuildingAnim(p, b.id, { L, season: env.season, festive: env.festive }, app.t));
-        // 等级角标与缺人图标
-        if (L > 0) drawLevelBadge(p, g.cx - 34 * SS / SPRITE_SCALE * 0.9, g.base - 46 * SS / SPRITE_SCALE, L);
-        const def = BUILDING_BY_ID[b.id];
-        if (L > 0 && def.post && !residentAt(st, b.id) && b.id !== 'house') drawNeedHand(p, g.cx + 26 * SS / SPRITE_SCALE, g.base - 44 * SS / SPRITE_SCALE, app.t);
+        items.push({ y: g.base, draw: () => {
+          const L = b.level;
+          const spr = sprite(`b:${b.id}:${L}:${env.season}:${env.festive}`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, px * SS, (pp) => drawBuildingStatic(pp, b.id, { L, season: env.season, festive: env.festive }));
+          const k = SS / SPRITE_SCALE;
+          p.oval(g.cx, g.base + 2, 44 * k, 11 * k, 'rgba(120,90,50,0.16)'); p.oval(g.cx, g.base + 1, 34 * k, 7.5 * k, 'rgba(235,215,160,0.35)');
+          if ((b.id === 'dock' || b.id === 'temple') && L > 0) plaza(p, g.cx, g.base + 5, (b.id === 'dock' ? 34 : 38) * k, env);
+          if (app.sel.tile === i) p.oval(g.cx, g.base + 2, 40 * k, 12 * k, 'rgba(255,214,90,0.5)', GOLD.mid, 2.4);
+          blit(c, spr, g.cx, g.base, SS);
+          p.at(g.cx, g.base, SS, () => drawBuildingAnim(p, b.id, { L, season: env.season, festive: env.festive }, app.t));
+          // 等级角标：贴在屋角（左下），缺人小图标贴在右下屋角
+          const half = (L >= 5 ? 44 : L >= 3 ? 36 : 28) * SS;
+          if (L > 0) drawLevelBadge(p, g.cx - half + 3, g.base - 3, L);
+          const def = BUILDING_BY_ID[b.id];
+          if (L > 0 && def.post && !residentAt(st, b.id) && b.id !== 'house') drawNeedHand(p, g.cx + half - 2, g.base - 10, app.t);
+        } });
       } else if (open) {
-        const kind = (i * 7 + 3) % 6;
-        if (buildMode) drawPlotMarker(p, g.cx, g.base, app.t, app.sel.tile === i);
-        else if (kind === 0 || kind === 3) cachedTree(app, p, g.cx + ((i * 5) % 14) - 7, g.base, 0.8 + (i % 3) * 0.08, i % 4 === 1 ? 2 : 0, env, i, px);
-        else if (kind === 1) { flowers(p, g.cx - 14, g.base - 8, env, i); flowers(p, g.cx + 8, g.base - 20, env, i + 2); grassTuft(p, g.cx + 20, g.base - 6, env, i); }
-        else if (kind === 4) cachedTree(app, p, g.cx - 14, g.base - 2, 0.7, 1, env, i, px);
-        else grassTuft(p, g.cx - 10, g.base - 10, env, i);
+        if (buildMode) items.push({ y: g.base, draw: () => drawPlotMarker(p, g.cx, g.base, app.t, app.sel.tile === i) });
+        else items.push({ y: g.base, draw: () => filler(app, p, g.cx, g.base, env, i, px, SS) });
       }
-      // 本行居民
-      if (col === TOWN_COLS - 1) for (const f of folks) if (f.row === row) drawFigure(p, f.id, f.x, f.y, 40 * Math.sqrt(SS / SPRITE_SCALE), { pose: f.pose, t: app.t + f.x * 0.01, dir: f.dir, expr: 'calm' });
     }
   }
+  for (const f of folks) items.push({ y: f.y, draw: () => drawFigure(p, f.id, f.x, f.y, FH, { pose: f.pose, t: app.t + f.x * 0.01, dir: f.dir, expr: 'calm', seed: f.x }) });
+  items.sort((a, b) => a.y - b.y);
+  for (const it of items) it.draw();
   // 未开放的行：云雾锁住
   if (rows < TOWN_ROWS) {
     const y0 = TOP + rows * PY - 6;
@@ -120,7 +133,6 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
     drawPlaque(p, g.cx, g.base - 96 * SS - 8, `${BUILDING_BY_ID[b.id].name}${b.level ? ' · ' + b.level + '级' : ' · 废墟'}`);
   }
   c.restore();
-  void nowRow;
 
   // ---- 点击区（屏幕逻辑坐标）
   for (let i = 0; i < TOWN_COLS * TOWN_ROWS; i++) {
@@ -138,16 +150,29 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   void ui; void C; void setLW;
 }
 
-/** 树：静态画进精灵图，运行时只做整体微摆（旋转），省掉每帧几十次渐变填充。 */
-function cachedTree(app: App, p: Pen, x: number, y: number, s: number, kind: number, env: Env, seed: number, px: number): void {
-  const spr = sprite(`tree:${kind}:${env.season}:${env.festive}:${seed % 7}`, 72, 84, 36, 76, px * s, (pp) => tree(pp, 0, 0, 1, kind, env, seed, 0));
-  const sway = Math.sin(app.t * 1.1 + seed) * 0.018;
-  const c = p.c; c.save(); c.translate(x, y); c.rotate(sway); c.translate(-x, -y); blit(c, spr, x, y, s); c.restore();
+/** 空地上的景（菜畦、竹林、水塘、晒谷场……）：缓存成精灵图，运行时整体微摆。 */
+function filler(app: App, p: Pen, x: number, y: number, env: Env, i: number, px: number, SS: number): void {
+  const ORDER = [5, 0, 2, 6, 1, 4, 3, 0, 5, 2, 6, 4, 1, 5, 0, 3, 6, 2, 5, 1, 4, 0, 6, 2, 5, 3, 1, 6, 0, 4];
+  const kind = ORDER[i % ORDER.length] % FILLER_KINDS;
+  const k = SS / SPRITE_SCALE * (kind === 3 ? 0.7 : kind === 1 ? 0.8 : 0.9);
+  const spr = sprite(`fill:${kind}:${env.season}:${env.festive}:${i % 4}`, FILLER_BOX.w, FILLER_BOX.h, FILLER_BOX.ox, FILLER_BOX.oy, px * k, (pp) => drawFiller(pp, kind, env, i % 4));
+  const sway = kind === 5 || kind === 6 || kind === 1 ? Math.sin(app.t * 1.1 + i) * 0.016 : 0;
+  const c = p.c; if (sway) { c.save(); c.translate(x, y); c.rotate(sway); c.translate(-x, -y); }
+  blit(c, spr, x, y - 4, k);
+  if (sway) c.restore();
+}
+/** 码头/社庙门前的小广场：青石圆台 */
+function plaza(p: Pen, x: number, y: number, rx: number, env: Env): void {
+  const base = env.season === 3 ? '#e4e2dc' : '#e6d3a0';
+  p.oval(x, y + 3, rx, rx * 0.3, tone(base, -0.2), INK, 2.2);
+  p.oval(x, y + 1.6, rx - 3, rx * 0.26, tone(base, 0.08));
+  for (let k = -2; k <= 2; k++) p.seg(x + k * rx * 0.34, y - 2, x + k * rx * 0.34 + 3, y + 5, 'rgba(110,80,50,0.28)', 1);
+  p.seg(x - rx * 0.7, y + 1, x + rx * 0.7, y + 1, 'rgba(110,80,50,0.2)', 1);
 }
 function drawLevelBadge(p: Pen, x: number, y: number, L: number): void {
   const col = L >= 5 ? ['#ffe08a', '#e8a838'] : L >= 3 ? ['#d8f0c8', '#78b860'] : ['#f6ecd0', '#c8b890'];
-  p.circle(x, y, 8.2, p.vgrad(y - 8, 16, col[0], col[1]), INK, 2.2);
-  p.text(String(L), x, y + 0.6, 10.5, INK, undefined, 0, 'center', 900);
+  p.circle(x, y, 7, p.vgrad(y - 7, 14, col[0], col[1]), INK, 2);
+  p.text(String(L), x, y + 0.6, 9.5, INK, undefined, 0, 'center', 900);
 }
 function drawNeedHand(p: Pen, x: number, y: number, t: number): void {
   const bob = Math.sin(t * 4) * 1.6;

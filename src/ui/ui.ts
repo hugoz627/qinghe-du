@@ -153,11 +153,14 @@ export class Ui {
       if (!dis) { this.ctx.strokeStyle = 'rgba(255,255,255,0.5)'; this.ctx.lineWidth = 1.5; this.ctx.beginPath(); this.ctx.moveTo(x + rad, y + off + 3.2); this.ctx.lineTo(x + w - rad, y + off + 3.2); this.ctx.stroke(); }
     }
     const size = st.size ?? 15;
+    // 面板高 h-3（底下 3px 是厚度）；中文字形在 middle 基线上偏上，补 0.08×字号
+    const mid = y + off + (h - 3) / 2 + size * 0.08;
+    const tcol = dis ? '#8a8270' : st.text ?? '#fff';
     if (st.sub) {
-      this.text(label, x + w / 2, y + h / 2 - size * 0.5 - 2 + (down ? 1 : 0), { size, color: dis ? '#8a8270' : st.text ?? '#fff', align: 'center', base: 'middle', bold: st.bold ?? true, max: w - 8 });
-      this.text(st.sub, x + w / 2, y + h / 2 + size * 0.55 + 1 + (down ? 1 : 0), { size: Math.max(10, size - 4), color: dis ? '#8a8270' : st.text ?? '#ffffffcc', align: 'center', base: 'middle', max: w - 8 });
+      this.text(label, x + w / 2, mid - size * 0.5 - 1, { size, color: tcol, align: 'center', base: 'middle', bold: st.bold ?? true, max: w - 8 });
+      this.text(st.sub, x + w / 2, mid + size * 0.55 + 1, { size: Math.max(10, size - 4), color: dis ? '#8a8270' : st.text ?? '#ffffffdd', align: 'center', base: 'middle', max: w - 8 });
     } else {
-      this.text(label, x + w / 2, y + h / 2 + (down ? 1 : 0), { size, color: dis ? '#8a8270' : st.text ?? '#fff', align: 'center', base: 'middle', bold: st.bold ?? true, max: w - 8 });
+      this.text(label, x + w / 2, mid, { size, color: tcol, align: 'center', base: 'middle', bold: st.bold ?? true, max: w - 8 });
     }
     if (this.inClips(x + this.ox + w / 2, y + this.oy + h / 2)) this.buttons.push({ id, label, x: x + this.ox, y: y + this.oy, w, h });
     return !dis && !st.inert && this.tapIn(x, y, w, h);
@@ -173,7 +176,7 @@ export class Ui {
   }
 
   // ---- 滚动区 ----
-  scrollArea(id: string, x: number, y: number, w: number, h: number, contentH: number, draw: () => void): void {
+  scrollArea(id: string, x: number, y: number, w: number, h: number, contentH: number, draw: () => void, fade?: string): void {
     const ctx = this.ctx;
     let s = this.scrolls.get(id);
     if (!s) { s = { y: 0, v: 0, max: 0 }; this.scrolls.set(id, s); }
@@ -199,6 +202,11 @@ export class Ui {
     this.oy = oy;
     this.clips.pop();
     ctx.restore();
+    if (s.max > 0 && fade && s.y < s.max - 2) {
+      const g = ctx.createLinearGradient(0, y + h - 22, 0, y + h); g.addColorStop(0, fade + '00'); g.addColorStop(1, fade + 'f2');
+      ctx.fillStyle = g; ctx.fillRect(x, y + h - 22, w, 22);
+      ctx.fillStyle = 'rgba(70,48,42,0.5)'; ctx.beginPath(); ctx.moveTo(x + w / 2 - 6, y + h - 9); ctx.lineTo(x + w / 2 + 6, y + h - 9); ctx.lineTo(x + w / 2, y + h - 3); ctx.fill();
+    }
     if (s.max > 0) {
       const th = Math.max(24, h * h / contentH);
       this.rrect(x + w - 4, y + (h - th) * (s.y / s.max), 3, th, 1.5, 'rgba(60,45,30,0.3)');

@@ -109,5 +109,5 @@ export function drawBriefing(app: App, ui: Ui, x: number, y: number, w: number, 
   ui.scrollArea(key, x - 2, y, w + 4, h, total + 8, () => {
     let yy = y;
     for (const l of lines) { l.draw(yy); yy += l.h; }
-  });
+  }, '#f1e5c4');
 }
