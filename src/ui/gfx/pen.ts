@@ -50,8 +50,14 @@ export function tracePath(c: Ctx, d: string): void {
   }
 }
 export function ellipsePath(c: Ctx, x: number, y: number, rx: number, ry: number, rot = 0): void {
-  c.beginPath();
-  c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(rx, ry); c.arc(0, 0, 1, 0, tau); c.restore();
+  // 四段三次贝塞尔近似椭圆：不用 save/transform，也不依赖 ctx.ellipse（微信里不一定有）。
+  const k = 0.5523;
+  const co = rot ? Math.cos(rot) : 1, si = rot ? Math.sin(rot) : 0;
+  const P = (px: number, py: number): [number, number] => [x + px * co - py * si, y + px * si + py * co];
+  const m = P(rx, 0); c.beginPath(); c.moveTo(m[0], m[1]);
+  const seg = (a1: number, b1: number, a2: number, b2: number, a3: number, b3: number) => { const u = P(a1, b1), v = P(a2, b2), w = P(a3, b3); c.bezierCurveTo(u[0], u[1], v[0], v[1], w[0], w[1]); };
+  seg(rx, ry * k, rx * k, ry, 0, ry); seg(-rx * k, ry, -rx, ry * k, -rx, 0); seg(-rx, -ry * k, -rx * k, -ry, 0, -ry); seg(rx * k, -ry, rx, -ry * k, rx, 0);
+  c.closePath();
 }
 export function roundRectPath(c: Ctx, x: number, y: number, w: number, h: number, r: number): void {
   r = Math.max(0, Math.min(r, w / 2, h / 2));

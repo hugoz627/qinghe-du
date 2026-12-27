@@ -99,9 +99,9 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
       } else if (open) {
         const kind = (i * 7 + 3) % 6;
         if (buildMode) drawPlotMarker(p, g.cx, g.base, app.t, app.sel.tile === i);
-        else if (kind === 0 || kind === 3) tree(p, g.cx + ((i * 5) % 14) - 7, g.base, 0.8 + (i % 3) * 0.08, i % 4 === 1 ? 2 : 0, env, i, app.t);
+        else if (kind === 0 || kind === 3) cachedTree(app, p, g.cx + ((i * 5) % 14) - 7, g.base, 0.8 + (i % 3) * 0.08, i % 4 === 1 ? 2 : 0, env, i, px);
         else if (kind === 1) { flowers(p, g.cx - 14, g.base - 8, env, i); flowers(p, g.cx + 8, g.base - 20, env, i + 2); grassTuft(p, g.cx + 20, g.base - 6, env, i); }
-        else if (kind === 4) tree(p, g.cx - 14, g.base - 2, 0.7, 1, env, i, app.t);
+        else if (kind === 4) cachedTree(app, p, g.cx - 14, g.base - 2, 0.7, 1, env, i, px);
         else grassTuft(p, g.cx - 10, g.base - 10, env, i);
       }
       // 本行居民
@@ -138,6 +138,12 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   void ui; void C; void setLW;
 }
 
+/** 树：静态画进精灵图，运行时只做整体微摆（旋转），省掉每帧几十次渐变填充。 */
+function cachedTree(app: App, p: Pen, x: number, y: number, s: number, kind: number, env: Env, seed: number, px: number): void {
+  const spr = sprite(`tree:${kind}:${env.season}:${env.festive}:${seed % 7}`, 72, 84, 36, 76, px * s, (pp) => tree(pp, 0, 0, 1, kind, env, seed, 0));
+  const sway = Math.sin(app.t * 1.1 + seed) * 0.018;
+  const c = p.c; c.save(); c.translate(x, y); c.rotate(sway); c.translate(-x, -y); blit(c, spr, x, y, s); c.restore();
+}
 function drawLevelBadge(p: Pen, x: number, y: number, L: number): void {
   const col = L >= 5 ? ['#ffe08a', '#e8a838'] : L >= 3 ? ['#d8f0c8', '#78b860'] : ['#f6ecd0', '#c8b890'];
   p.circle(x, y, 8.2, p.vgrad(y - 8, 16, col[0], col[1]), INK, 2.2);
