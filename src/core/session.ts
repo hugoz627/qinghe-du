@@ -1,3 +1,4 @@
+import './modules';
 import { checkChapter, enterChapter } from './chapters';
 import { exportSave, importSave, slotKeyFor, SLOT_KEYS } from './save';
 import { newGame } from './state';

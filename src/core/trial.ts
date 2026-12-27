@@ -104,3 +104,29 @@ export function trialSetFestivalDate(st: GameState, date: { y: number; m: number
   assertTrial(st, '节庆日期');
   st.trial!.festivalDate = date;
 }
+
+// ---- 活动与节庆（体验模式可立即触发）
+import { startActivity } from './activity';
+import { festivalById, festivalStartDate } from './festival';
+export function trialStartActivity(st: GameState, id: string): boolean {
+  assertTrial(st, '触发限时活动');
+  st.activity = null;
+  return !!startActivity(st, id);
+}
+/** 把节庆日期设为某节日某年某阶段的开始日（stageId 缺省则为节日第一天）；传 null 恢复真实日期 */
+export function trialJumpFestival(st: GameState, festivalId: string | null, year = 0, stageId?: string): void {
+  assertTrial(st, '跳转节庆');
+  if (festivalId === null) { st.trial!.festivalDate = null; return; }
+  const def = festivalById(festivalId);
+  if (!def) throw new Error(`没有这个节庆：${festivalId}`);
+  st.trial!.festivalDate = festivalStartDate(def, year, stageId);
+}
+/** 节庆日期逐日前进/后退 */
+export function trialStepFestivalDate(st: GameState, delta: number): void {
+  assertTrial(st, '节庆逐日跳转');
+  const cur = st.trial!.festivalDate;
+  if (!cur) throw new Error('请先选择一个节庆日期');
+  const n = dayNumber(cur.y, cur.m, cur.d) + delta;
+  st.trial!.festivalDate = dateFromDayNumber(n);
+}
+import { dateFromDayNumber, dayNumber } from './lunar';

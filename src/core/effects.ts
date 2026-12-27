@@ -28,7 +28,7 @@ export const evalAll = (st: GameState, cs: Cond[] | undefined) => !cs || cs.ever
 
 /** 收藏品只发一次；返回是否是首次获得 */
 export function grantCollect(st: GameState, id: string): boolean {
-  if (st.festival.collection[id]) return false;
+  if (st.festival.collection[id] !== undefined) return false;
   st.festival.collection[id] = st.day;
   addLog(st, `得到收藏：${COLLECT_NAMES[id] ?? id}`);
   return true;
