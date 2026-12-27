@@ -26,7 +26,7 @@
 官方限制（[代码包](https://developers.weixin.qq.com/minigame/dev/guide/base-ability/code-package.html)、[分包](https://developers.weixin.qq.com/minigame/dev/guide/base-ability/subPackage/useSubPackage.html)）：整包 ≤ 30 MB，主包 ≤ 4 MB，单个普通分包不限大小。
 
 - 代码与音频都是程序生成，没有素材文件，`game.js` 约 340 KB。
-- 人物插画（`art/people`，见 [art-people.md](art-people.md)）压缩后一并带上。代码 + 插画 ≤ 3.2 MB 放主包；超过就自动放进 `art` 分包，运行时先 `wx.loadSubpackage`。`scripts/build-wechat.mjs` 会打印主包与全包体积，主包超过 90% 或插画超过 24 MB 报错。
+- 人物插画（`art/people`，见 [art-people.md](art-people.md)）和场景插画（`art/scenery`，见 [art-scenery.md](art-scenery.md)）压缩后一并带上。代码 + 插画 ≤ 3.2 MB 放主包；超过就自动放进 `art` 分包，运行时先 `wx.loadSubpackage`。`scripts/build-wechat.mjs` 会打印主包与全包体积，主包超过 90% 或插画超过 24 MB 报错。
 
 ## 验证情况（如实说明）
 

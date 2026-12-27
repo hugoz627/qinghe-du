@@ -1,12 +1,16 @@
 // 田块：田埂、垄、湿土/干土、荒地。静态，缓存成精灵图。
 import { INK, Pen } from './pen';
 import { SEASON } from './palette';
+import { soilImage } from './scenery';
 
 export const FIELD = 56;
 
 /** 一块田（逻辑尺寸 FIELD×FIELD，原点在左上角）：田埂 + 4 条垄。湿土深褐、沟里有水光；干土浅黄、有裂纹。 */
 export function drawField(p: Pen, o: { wet: boolean; season: number; fert: number; canal: boolean }): void {
   const S = FIELD, se = SEASON[o.season];
+  // 手绘田块图（干/湿/肥）：有就整块盖上，再补肥力小豆和渠水；没有就用下面代码画的
+  const art = soilImage(o.fert >= 75 && o.wet ? 'fert' : o.wet ? 'wet' : 'dry');
+  if (art) { p.c.drawImage(art, 0, 0, S, S); if (o.season === 3) p.rect(0, 0, S, S, 6, 'rgba(255,255,255,0.4)'); fieldMarks(p, o); return; }
   // 田埂（草沿）
   p.rect(0, 0, S, S, 8, p.vgrad(0, S, se.grass[0], se.grass[2]), INK, 2.6);
   p.seg(6, 2.6, S - 6, 2.6, 'rgba(255,255,255,0.45)', 1.6);
@@ -28,7 +32,11 @@ export function drawField(p: Pen, o: { wet: boolean; season: number; fert: numbe
   if (o.wet) { for (const [x, y] of [[18, 17], [38, 28], [24, 44], [42, 12]]) p.oval(x, y, 4.4, 1.1, 'rgba(190,225,235,0.32)'); } // 湿土泛一点水光
   else for (const [x, y, l] of [[14, 14, 5], [34, 24, 6], [20, 40, 5], [40, 46, 5]]) { p.seg(x, y, x + l, y + 1.4, 'rgba(100,62,30,0.5)', 0.9); p.seg(x + l * 0.5, y + 0.7, x + l * 0.4, y + 3.6, 'rgba(100,62,30,0.4)', 0.8); }
   if (frost) p.rect(4, 4, S - 8, S - 8, 5, 'rgba(255,255,255,0.5)');
-  // 肥力：右下角的小金豆
+  fieldMarks(p, o);
+}
+/** 肥力小金豆与渠水边（手绘田块和代码田块共用） */
+function fieldMarks(p: Pen, o: { fert: number; canal: boolean }): void {
+  const S = FIELD;
   const n = o.fert >= 75 ? 3 : o.fert >= 45 ? 2 : o.fert >= 20 ? 1 : 0;
   for (let i = 0; i < n; i++) p.circle(S - 9 - i * 6.4, S - 7, 2.4, '#ffe27a', INK, 1.1);
   if (o.canal) p.rect(0, 5, 4.4, S - 10, 2, p.vgrad(0, S, '#8ad8de', '#4fa9bd'), INK, 1.6);
@@ -36,6 +44,8 @@ export function drawField(p: Pen, o: { wet: boolean; season: number; fert: numbe
 /** 荒地：杂草与碎石 */
 export function drawWild(p: Pen, o: { season: number; seed: number }): void {
   const S = FIELD, se = SEASON[o.season];
+  const art = soilImage('wild');
+  if (art) { p.c.drawImage(art, 0, 0, S, S); if (o.season === 3) p.rect(0, 0, S, S, 6, 'rgba(255,255,255,0.4)'); return; }
   p.rect(0, 0, S, S, 7, p.vgrad(0, S, se.grass[1], se.grass[2]), INK, 2.2);
   let k = o.seed * 7 + 3;
   const r = () => { k = (k * 1103515245 + 12345) & 0x7fffffff; return k / 0x7fffffff; };

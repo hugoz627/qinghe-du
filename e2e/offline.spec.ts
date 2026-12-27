@@ -15,6 +15,8 @@ test('单文件离线版：双击（file://）即可玩，存档可用', async (
     expect(b, key).toBeTruthy();
     await page.mouse.click(b.cx, b.cy); await page.waitForTimeout(60);
   };
+  // 单文件版的插画是内嵌的 data URI：标题背景和建筑图都要能加载
+  await page.waitForFunction(() => { const a = (window as any).__qinghe.art(); return a.bgTitle === 'ready' && a.house && a.brewery; }, undefined, { timeout: 20000 });
   await click('title:new-formal');
   for (let i = 0; i < 4; i++) { const s = await page.evaluate(() => (window as any).__qinghe.buttons().some((x: any) => x.id === 'story:next')); if (!s) break; await click('story:next'); }
   await click('choice:go');

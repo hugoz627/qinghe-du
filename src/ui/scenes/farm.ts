@@ -1,3 +1,4 @@
+import { sceneryVersion } from '../gfx/scenery';
 import { DAYS_PER_SEASON, SEASON_NAMES, dateOf } from '../../core/calendar';
 import { CROP_BY_ID } from '../../core/data/goods';
 import { FARM_COLS, FARM_ROWS } from '../../core/data/buildings';
@@ -14,6 +15,7 @@ import { blit, sprite } from '../gfx/cache';
 import { drawBuildingAnim, drawBuildingStatic, SPRITE_BOX } from '../gfx/buildings';
 import { CROP_BOX, cropStage, drawCropStatic } from '../gfx/crops';
 import { drawField, drawWild, FIELD } from '../gfx/field';
+import { cropSprite } from '../gfx/scenery';
 import { drawCanal, drawFarmBg, drawFarmLive, drawFly, drop, glint } from '../gfx/farmscape';
 import { drawFigure } from '../gfx/people';
 import { bigMoon, fireworks, glow, kite, lanternString, mugwort, nightWash } from '../gfx/festival';
@@ -39,7 +41,7 @@ function scenery(app: App, ui: Ui, x: number, y: number, w: number, h: number): 
   const px = app.scale * app.dpr;
   c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip();
   const p = new Pen(c);
-  blit(c, sprite(`farmbg:${env.season}:${env.festive}:${env.moon ? 'm' : ''}:${Math.round(w)}x${h}`, w, h, 0, 0, px, (pp) => drawFarmBg(pp, w, h, env)), 0, 0);
+  blit(c, sprite(`farmbg:${sceneryVersion()}:${env.season}:${env.festive}:${env.moon ? 'm' : ''}:${Math.round(w)}x${h}`, w, h, 0, 0, px, (pp) => drawFarmBg(pp, w, h, env)), 0, 0);
   drawFarmLive(p, w, h, env, app.t);
   const base = h - 14;
   // 农舍（随住宅等级）与粮仓
@@ -95,8 +97,8 @@ export function drawFarm(app: App, ui: Ui, r: Rect): void {
     const canal = isCanalWatered(st, i);
     const wetNow = pl.wet || canal || st.weather === 'rain' || st.weather === 'storm' || st.weather === 'snow';
     const spr = pl.cleared
-      ? sprite(`field:${wetNow ? 1 : 0}:${d.season}:${Math.round(pl.fert / 25)}:${canal ? 1 : 0}`, FIELD, FIELD, 0, 0, px, (pp) => drawField(pp, { wet: wetNow, season: d.season, fert: pl.fert, canal }))
-      : sprite(`wild:${d.season}:${i % 5}`, FIELD, FIELD, 0, 0, px, (pp) => drawWild(pp, { season: d.season, seed: i % 5 }));
+      ? sprite(`field:${sceneryVersion()}:${wetNow ? 1 : 0}:${d.season}:${Math.round(pl.fert / 25)}:${canal ? 1 : 0}`, FIELD, FIELD, 0, 0, px, (pp) => drawField(pp, { wet: wetNow, season: d.season, fert: pl.fert, canal }))
+      : sprite(`wild:${sceneryVersion()}:${d.season}:${i % 5}`, FIELD, FIELD, 0, 0, px, (pp) => drawWild(pp, { season: d.season, seed: i % 5 }));
     blit(c, spr, x, y);
     if (pl.crop) {
       const cd = CROP_BY_ID[pl.crop];
@@ -113,10 +115,11 @@ export function drawFarm(app: App, ui: Ui, r: Rect): void {
     const ripe = isRipe(pl), stage = cropStage(Math.min(1, pl.growth / cd.days), ripe);
     const spots = SPOTS[SPOT_COUNT[pl.crop!] ?? 3];
     const wind = Math.sin(app.t * 1.5 + x * 0.04 + y * 0.02) * 0.035 + Math.sin(app.t * 0.7 + x * 0.01) * 0.02;
-    const spr = sprite(`crop:${pl.crop}:${stage}:${d.season}`, CROP_BOX.w, CROP_BOX.h, CROP_BOX.ox, CROP_BOX.oy, px * 0.72, (pp) => drawCropStatic(pp, pl.crop!, stage));
+    const art = cropSprite(pl.crop!, stage, px);      // 手绘作物：一格一整丛
+    const spr = art ?? sprite(`crop:${pl.crop}:${stage}:${d.season}`, CROP_BOX.w, CROP_BOX.h, CROP_BOX.ox, CROP_BOX.oy, px * 0.72, (pp) => drawCropStatic(pp, pl.crop!, stage));
     const bob = ripe ? Math.abs(Math.sin(app.t * 2.4 + i)) * -1.2 : 0;
     c.save(); c.beginPath(); c.rect(x + 2, y + 1, CELL - 4, CELL - 2); c.clip();    // 作物只长在自己的格子里
-    for (const [dx, dy, sc] of spots) {
+    for (const [dx, dy, sc] of art ? [[0, 17, 1]] as [number, number, number][] : spots) {
       const bx = x + CELL / 2 + dx, by = y + CELL / 2 + dy + 17 + bob;
       c.save(); c.translate(bx, by); c.rotate(wind * (stage + 1) * 0.7); c.translate(-bx, -by);
       blit(c, spr, bx, by, sc);

@@ -1,5 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
-import { prepareArt } from './scripts/art-lib.mjs';
+import { prepareAll } from './scripts/art-lib.mjs';
 
 /** 网页构建：人物插画换成压缩（缩到各用途所需尺寸 + 调色板 PNG）之后的版本再输出 */
 function optimizedArt(): Plugin {
@@ -7,13 +7,14 @@ function optimizedArt(): Plugin {
     name: 'qinghe-optimized-art',
     apply: 'build',
     async generateBundle(_o, bundle) {
-      const art = await prepareArt(process.cwd(), { quiet: false });
-      if (!art.files.size) return;
+      const all = await prepareAll(process.cwd(), { quiet: false });
+      const files = new Map([...all.people.files].map(([k, v]) => ['people/' + k, v] as const).concat([...all.scenery.files].map(([k, v]) => ['scenery/' + k, v] as const)));
+      if (!files.size) return;
       for (const asset of Object.values(bundle)) {
         if (asset.type !== 'asset') continue;
         const orig = (asset as unknown as { originalFileNames?: string[] }).originalFileNames?.[0]?.replace(/\\/g, '/') ?? '';
-        const m = /art\/people\/(.+\.png)$/.exec(orig);
-        const f = m ? art.files.get(m[1]) : undefined;
+        const m = /art\/(people|scenery)\/(.+\.(?:png|jpg))$/.exec(orig);
+        const f = m ? files.get(m[1] + '/' + m[2]) : undefined;
         if (f) asset.source = f.data;
       }
     },

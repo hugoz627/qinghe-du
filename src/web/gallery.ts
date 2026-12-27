@@ -1,15 +1,22 @@
 // 美术画廊：?gallery=buildings|people|crops 打开，用来逐项检查画风（开发用，不影响游戏）。
 import { drawBuildingAnim, drawBuildingStatic } from '../ui/gfx/buildings';
 import { setCanvasFactory } from '../ui/gfx/cache';
+import { setArtSource, setImageLoader } from '../ui/gfx/portraits';
+import { preloadScenery, setScenerySource, sceneryVersion } from '../ui/gfx/scenery';
+import { webArtSources } from './artSource';
 import { Pen } from '../ui/gfx/pen';
 import { LOOKS, drawFigure, drawPortraitCard, type Expr, type Pose } from '../ui/gfx/people';
 
 export function runGallery(canvas: HTMLCanvasElement, kind: string, season: number, ids?: string[]): void {
+  // 画廊也接上插画：人物与场景图（和游戏里同一套来源与加载器）
+  setImageLoader((src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('图片加载失败')); im.src = src; }));
+  const srcs = webArtSources(); setArtSource(srcs.people); setScenerySource(srcs.scenery); preloadScenery();
   setCanvasFactory((w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
   const ctx = canvas.getContext('2d')!;
   const dpr = 2;
   const W = kind === 'people' ? 1200 : 1200, H = 800;
   canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const festive = season === 4, sn = festive ? 3 : season;   // season=4：春节（雪夜 + 灯笼春联）
   const draw = (t: number) => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#cfe8dc'); g.addColorStop(1, '#a8d070'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -21,8 +28,8 @@ export function runGallery(canvas: HTMLCanvasElement, kind: string, season: numb
           const cx = 100 + block * 600 + j * 200, cy = 190 + row * 240;
           ctx.save(); ctx.translate(cx, cy); ctx.scale(1.55, 1.55);
           const p = new Pen(ctx);
-          drawBuildingStatic(p, id, { L, season, festive: false });
-          drawBuildingAnim(p, id, { L, season, festive: false }, t);
+          drawBuildingStatic(p, id, { L, season: sn, festive });
+          drawBuildingAnim(p, id, { L, season: sn, festive }, t);
           ctx.restore();
         });
       });

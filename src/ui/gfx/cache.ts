@@ -8,6 +8,9 @@ export function newCanvas(w: number, h: number): HTMLCanvasElement | null { retu
 
 export interface Sprite { canvas: HTMLCanvasElement | null; w: number; h: number; ox: number; oy: number }
 const store = new Map<string, Sprite>();
+let bakeQ = 2;
+/** 正在烘焙的精灵图每设计单位对应的设备像素数（嵌套烘焙时取最里层的） */
+export function bakePx(): number { return bakeQ; }
 let budget = 0;
 const bigKeys: string[] = [];
 
@@ -21,7 +24,8 @@ export function sprite(key: string, w: number, h: number, ox: number, oy: number
   const cv = make(Math.ceil(w * q), Math.ceil(h * q));
   const ctx = cv.getContext('2d')!;
   ctx.setTransform(q, 0, 0, q, ox * q, oy * q);
-  draw(new Pen(ctx));
+  const prevQ = bakeQ; bakeQ = q;
+  try { draw(new Pen(ctx)); } finally { bakeQ = prevQ; }
   if (wash && STYLE === 'water') paperWash(ctx, cv.width, cv.height);
   const s: Sprite = { canvas: cv, w, h, ox, oy };
   store.set(k, s);

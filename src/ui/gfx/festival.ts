@@ -1,5 +1,6 @@
 // 节庆装扮：春节（雪夜、灯笼、烟花、窗花春联在建筑里）、清明、端午、中秋。全部用 Pen 画。
 import { INK, Pen, tau } from './pen';
+import { newCanvas } from './cache';
 import { GOLD, RED, WOOD } from './palette';
 import { lantern } from './buildings';
 
@@ -12,9 +13,19 @@ export function nightWash(p: Pen, x: number, y: number, w: number, h: number, a 
 export function glow(p: Pen, x: number, y: number, r: number, a = 0.4, col = '255,196,100'): void {
   p.circle(x, y, r, p.radial(x, y, r, `rgba(${col},${a})`, `rgba(${col},0)`));
 }
+/** 光晕：预先画好一张小的径向渐变，每次只做 drawImage（比每帧建渐变快得多） */
+let glowTex: HTMLCanvasElement | null = null;
+function glowTexture(): HTMLCanvasElement | null {
+  if (glowTex) return glowTex;
+  const cv = newCanvas(64, 64); if (!cv) return null;
+  const c = cv.getContext('2d')!, g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,214,150,1)'); g.addColorStop(0.35, 'rgba(255,200,130,0.45)'); g.addColorStop(1, 'rgba(255,200,130,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 64, 64); glowTex = cv; return cv;
+}
 const SPARK = ['#ff6a4a', '#ffd25a', '#ff9ad0', '#7ad8ff', '#a8ff8a', '#ffffff'];
-/** 烟花：每枚周期约 3.4 秒，升空一道光，再炸成一圈火星，向下垂落、渐隐。 */
+/** 烟花：每枚周期约 3.4 秒，升空一道光，再炸成一圈火星，向下垂落、渐隐。粒子按颜色分两批，各用一条路径画完。 */
 export function fireworks(p: Pen, x0: number, x1: number, yTop: number, yBot: number, t: number, n = 3): void {
+  const c = p.c, tex = glowTexture();
   for (let b = 0; b < n; b++) {
     const P = 3.4, off = b * (P / n) + b * 0.37, cyc = Math.floor((t + off) / P), k = ((t + off) % P) / P;
     const rnd = (s: number) => { const v = Math.sin((cyc * 7 + b * 13 + s) * 91.7) * 43758.5; return v - Math.floor(v); };
@@ -22,13 +33,18 @@ export function fireworks(p: Pen, x0: number, x1: number, yTop: number, yBot: nu
     if (k < 0.16) { const u = k / 0.16, yy = yBot + (cy - yBot) * (1 - (1 - u) * (1 - u)); p.seg(cx, yy + 22, cx, yy, 'rgba(255,230,160,0.85)', 2.6); p.circle(cx, yy, 3, '#fff6c8'); continue; }
     const u = (k - 0.16) / 0.84, R = 56 + rnd(5) * 36, fade = Math.max(0, 1 - u * u);
     if (fade <= 0.02) continue;
-    glow(p, cx, cy, R * 1.1 * (0.4 + u), 0.36 * fade, '255,210,140');
-    const N = 32;
-    for (let i = 0; i < N; i++) {
-      const a = (i / N) * tau + rnd(6) * 0.5, sp = 0.7 + ((i * 7) % 5) * 0.08, rr = R * sp * (1 - (1 - Math.min(1, u * 1.6)) * (1 - Math.min(1, u * 1.6)));
-      const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr + u * u * 26;
-      p.circle(px, py, 2.6 * fade + 0.5, `rgba(${i % 2 ? hex(col) : hex(col2)},${fade})`);
-      p.seg(px, py, px - Math.cos(a) * 9 * fade, py - Math.sin(a) * 9 * fade + 1.5, `rgba(${i % 2 ? hex(col) : hex(col2)},${fade * 0.6})`, 1.8);
+    if (tex) { const gr = R * 1.1 * (0.4 + u); c.globalAlpha = Math.min(1, 0.36 * fade * 1.6); c.drawImage(tex, cx - gr, cy - gr, gr * 2, gr * 2); c.globalAlpha = 1; }
+    const N = 28, e = Math.min(1, u * 1.6), ease = 1 - (1 - e) * (1 - e), rot = rnd(6) * 0.5;
+    c.lineCap = 'round';
+    for (const grp of [0, 1]) {
+      const colr = grp ? col : col2;
+      c.beginPath();
+      for (let i = grp; i < N; i += 2) { const a = (i / N) * tau + rot, sp = 0.7 + ((i * 7) % 5) * 0.08, rr = R * sp * ease, px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr + u * u * 26; c.moveTo(px + 2.6 * fade + 0.5, py); c.arc(px, py, 2.6 * fade + 0.5, 0, tau); }
+      c.globalAlpha = fade; c.fillStyle = colr; c.fill();
+      c.beginPath();
+      for (let i = grp; i < N; i += 2) { const a = (i / N) * tau + rot, sp = 0.7 + ((i * 7) % 5) * 0.08, rr = R * sp * ease, px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr + u * u * 26; c.moveTo(px, py); c.lineTo(px - Math.cos(a) * 9 * fade, py - Math.sin(a) * 9 * fade + 1.5); }
+      c.globalAlpha = fade * 0.55; c.strokeStyle = colr; c.lineWidth = 1.8; c.stroke();
+      c.globalAlpha = 1;
     }
   }
 }

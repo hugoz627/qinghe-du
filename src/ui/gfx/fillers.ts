@@ -1,6 +1,7 @@
 // 空地上的景：菜畦、竹林、水塘、晒谷场、草垛、树丛。原点在落脚点中心，向上为负 y。
 import { INK, Pen, mix, rng, tone } from './pen';
 import { SEASON, STONE, WOOD, pal } from './palette';
+import { drawProp } from './scenery';
 import { bamboo, flowers, grassTuft, reeds, rock, tree, type Env } from './landscape';
 
 export const FILLER_BOX = { w: 120, h: 84, ox: 60, oy: 66 };
@@ -46,6 +47,7 @@ function filler0(p: Pen, kind: number, e: Env, seed: number): void {
       break;
     }
     case 4: { // 草垛 + 篱
+      if (drawProp(p, 'haystack', e, -10, 2, 1.0)) { drawProp(p, 'haystack', e, 16, 5, 0.78); for (let k = 0; k < 4; k++) p.rect(-38 + k * 8, -10, 3.4, 12, 1, WOOD.mid, INK, 1.2); p.seg(-39, -6, -8, -6, INK, 3.2); p.seg(-39, -6, -8, -6, '#c08a52', 1.4); break; }
       for (const [x, s] of [[-10, 1], [14, 0.8]] as const) {
         p.path(`M${x - 15 * s} 0 Q${x - 15 * s} ${-18 * s} ${x} ${-30 * s} Q${x + 15 * s} ${-18 * s} ${x + 15 * s} 0 Z`, p.vgrad(-30 * s, 30 * s, '#f2d684', '#c9a050'), INK, 2.4);
         p.seg(x - 8 * s, -8 * s, x + 8 * s, -12 * s, 'rgba(120,80,20,0.4)', 1.2); p.seg(x - 5 * s, -18 * s, x + 5 * s, -20 * s, 'rgba(120,80,20,0.4)', 1.2);

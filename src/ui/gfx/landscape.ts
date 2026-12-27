@@ -1,6 +1,8 @@
 // 远景、树木、水面、路面、小品：统一描边与明暗，四季与春节夜景各一套。
 import { INK, Pen, mix, rgba, rng, tau, tone } from './pen';
 import { FESTIVE, SEASON, STONE, WOOD, pal } from './palette';
+import { drawProp, tileGround } from './scenery';
+import type { TreeKind } from './sceneryManifest';
 
 export type Ctx = CanvasRenderingContext2D;
 /** 春节夜景：festive 且 night=true 时天色换成夜空 */
@@ -51,6 +53,7 @@ export function river(p: Pen, x: number, y: number, w: number, h: number, e: Env
   const se = pal(e);
   const a = se.water[0], b = se.water[1];
   p.rect(x, y, w, h, 0, p.vgrad(y, h, a, b));
+  if (!e.festive) tileGround(p.c, 'water', x, y, w, h, 100, e.season === 3 ? 0.3 : 0.5);
   p.seg(x, y, x + w, y, INK, 3); p.seg(x, y + h, x + w, y + h, INK, 3);
   p.rect(x, y + 3, w, 5, 0, 'rgba(255,255,255,0.22)');
   const c = e.festive ? 'rgba(255,220,140,0.5)' : 'rgba(255,255,255,0.7)';
@@ -65,7 +68,12 @@ export function ripple(p: Pen, x: number, y: number, t: number, e: Env): void {
 }
 
 // ------------------------------------------------------------------ 树
-export function tree(p: Pen, x: number, y: number, s: number, kind: number, e: Env, seed: number, t = 0): void { p.withInk(0.58, () => tree0(p, x, y, s, kind, e, seed, t)); }
+export function tree(p: Pen, x: number, y: number, s: number, kind: number, e: Env, seed: number, t = 0): void {
+  // 手绘插画优先：0 樟树、1 松（春节里的"梅"换成梅花）、2 柳；没有图或没加载好就用下面代码画的
+  const pk: TreeKind = kind === 2 ? 'willow' : kind === 1 ? (e.festive ? 'plum' : 'pine') : 'camphor';
+  if (drawProp(p, pk, e, x, y, s)) return;
+  p.withInk(0.58, () => tree0(p, x, y, s, kind, e, seed, t));
+}
 function tree0(p: Pen, x: number, y: number, s: number, kind: number, e: Env, seed: number, t: number): void {
   const se = pal(e);
   const sway = Math.sin(t * 1.1 + seed) * 1.2;
@@ -99,6 +107,7 @@ function tree0(p: Pen, x: number, y: number, s: number, kind: number, e: Env, se
   });
 }
 export function bamboo(p: Pen, x: number, y: number, s: number, e: Env, seed: number, t: number): void {
+  if (drawProp(p, 'bamboo', e, x, y, s * 0.85)) return;
   p.at(x, y, s, () => {
     for (let i = 0; i < 3; i++) {
       const bx = (i - 1) * 8, h = 46 + ((seed + i) % 3) * 8, lean = Math.sin(t * 1.3 + i + seed) * 1.5;
@@ -122,7 +131,8 @@ export function lampPost(p: Pen, x: number, y: number, s: number, lit: boolean, 
     if (lit) p.circle(0, -40, 16 + Math.sin(t * 3) * 1.5, 'rgba(255,220,120,0.22)');
   });
 }
-export function well(p: Pen, x: number, y: number, s: number): void {
+export function well(p: Pen, x: number, y: number, s: number, e: Env = { season: 0, festive: false, snow: false }): void {
+  if (drawProp(p, 'well', e, x, y, s * 1.1)) return;
   p.at(x, y, s, () => {
     p.shadow(3, 1, 20, 0.25);
     p.oval(0, -6, 14, 6, STONE.lo, INK, 2.4); p.path('M-14 -6 V-14 Q0 -22 14 -14 V-6 Q0 2 -14 -6Z', p.vgrad(-20, 16, STONE.hi, STONE.mid), INK, 2.4); p.oval(0, -14, 11, 4.4, '#2a4a58', INK, 2);

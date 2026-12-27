@@ -5,7 +5,8 @@ import { LW } from '../app';
 import { blit, sprite } from '../gfx/cache';
 import { drawFigure } from '../gfx/people';
 import { INK, Pen } from '../gfx/pen';
-import { drawTitleLive, drawTitleStatic, drawTitleWillow, titleGeom } from '../gfx/titleart';
+import { drawTitleLive, drawTitleStatic, titleGeom } from '../gfx/titleart';
+import { bgState, drawBgCover, sceneryVersion } from '../gfx/scenery';
 import { GOLD, WOOD } from '../gfx/palette';
 import { paperPanel } from './widgets';
 import { C, type Ui } from '../ui';
@@ -61,22 +62,34 @@ function drawLogo(p: Pen, cx: number, y: number, scale: number, t: number): void
 export function drawTitle(app: App, ui: Ui): void {
   const c = ui.ctx, t = app.t, H = app.LH, W = LW;
   const p = new Pen(c);
-  const g = titleGeom(W, H);
-  const px = app.scale * app.dpr;
-  blit(c, sprite(`title:${Math.round(W)}x${Math.round(H)}`, W, H, 0, 0, px, (pp) => drawTitleStatic(pp, g)), 0, 0);
-  const big = W > 600 ? 1.15 : 1;
-  // 船夫站在船尾甲板上（篷在船中），倒影里也有他
-  drawTitleLive(p, g, t, (bx, by) => drawFigure(p, 'lugui', bx - 27 * 0.7, by + 0.4, 46 * big, { pose: 'work', t, dir: 1, expr: 'calm', seed: 3 }));
-  // 人物：陆归舟立在船上撑篙，阿拾在岸边提着竹篓，主角站在岸上
-  const hero = Math.round(210 * big), by = g.bank + 12 + (W > 600 ? 0 : 0);
-  drawFigure(p, 'ashi', W * (W > 600 ? 0.33 : 0.36), by - 2, hero * 0.8, { pose: 'idle', t, dir: -1, expr: 'calm', seed: 1 });
-  drawFigure(p, 'guanshi', W * (W > 600 ? 0.46 : 0.66), by, hero, { pose: 'idle', t, dir: -1, expr: 'calm', seed: 5 });
-  { const ws = sprite(`willow:${Math.round(W)}`, W, 250, 0, 12, px, (pp) => drawTitleWillow(pp, g, 0)); c.save(); c.transform(1, 0, Math.sin(t * 1.1) * 0.03, 1, 0, 0); blit(c, ws, 0, 12); c.restore(); }
-  drawLogo(p, W / 2, 34 + app.safeTop, W > 600 ? 1.3 : 1.12, t);
-
+  const wide = W > 600;
   const hasF = Session.hasSave('formal', app.plat.storage), hasT = Session.hasSave('trial', app.plat.storage);
-  const nBtn = hasF || hasT ? 2 : 1, ch = 112 + nBtn * 46, cw = 172, gap = 12, x0 = W > 600 ? W - cw * 2 - gap - 70 : (W - cw * 2 - gap) / 2;
+  const nBtn = hasF || hasT ? 2 : 1, ch = 112 + nBtn * 46, cw = 172, gap = 12, x0 = wide ? W - cw * 2 - gap - 70 : (W - cw * 2 - gap) / 2;
   const y0 = H - ch - 62;
+  // ---- 背景：手绘的渡口清晨。图没到先铺一层同色的晨光；没有这张图就退回代码画的渡口。
+  const bs = bgState('title');
+  const bgOk = bs === 'ready' && drawBgCover(c, 'title', 0, 0, W, H, wide ? 0.5 : 0.52, wide ? 0.5 : 0);
+  if (!bgOk && bs === 'loading') { const g0 = c.createLinearGradient(0, 0, 0, H); g0.addColorStop(0, '#e9c79a'); g0.addColorStop(0.6, '#cfdcc4'); g0.addColorStop(1, '#7a9a5a'); c.fillStyle = g0; c.fillRect(0, 0, W, H); }
+  const g = titleGeom(W, H), px = app.scale * app.dpr;
+  const hero = Math.round((wide ? H * 0.46 : H * 0.3));
+  let figY = y0 + 22;
+  if (!bgOk && bs !== 'loading') {
+    blit(c, sprite(`title:${sceneryVersion()}:${Math.round(W)}x${Math.round(H)}`, W, H, 0, 0, px, (pp) => drawTitleStatic(pp, g)), 0, 0);
+    const big = wide ? 1.15 : 1;
+    drawTitleLive(p, g, t, (bx, by) => drawFigure(p, 'lugui', bx - 27 * 0.7, by + 0.4, 46 * big, { pose: 'work', t, dir: 1, expr: 'calm', seed: 3 }));
+    figY = g.bank + 12;
+  } else if (bgOk) {
+    // 活的部分：贴着水面飘的薄雾、几只飞鸟、岸边草丛的轻摆在图里已经有，这里只加雾和鸟
+    const wy = H * (wide ? 0.5 : 0.62);
+    for (let i = 0; i < 4; i++) { const x = ((t * (4 + i * 1.5) + i * 150) % (W + 320)) - 160; p.oval(x, wy + i * 14, 120 + i * 24, 7 + i * 2, `rgba(255,255,255,${0.16 - i * 0.025})`); }
+    for (let i = 0; i < 3; i++) { const bx = ((t * 20 + i * 130) % (W + 60)) - 30, by = H * 0.34 + Math.sin(t * 2 + i) * 5 + i * 14; p.path(`M${bx - 6} ${by} q3 -4 6 0 q3 -4 6 0`, undefined, 'rgba(70,52,44,0.8)', 1.6); }
+    if (wide) figY = H * 0.9;
+  }
+  // 人物站在岸边（草地）：主角在前，阿拾在左后；脚部被下面的卡片遮一点点，像站在柜台后
+  drawFigure(p, 'ashi', W * (wide ? 0.33 : 0.3), figY - 2, hero * 0.8, { pose: 'idle', t, dir: 1, expr: 'calm', seed: 1 });
+  drawFigure(p, 'guanshi', W * (wide ? 0.44 : 0.62), figY, hero, { pose: 'idle', t, dir: -1, expr: 'calm', seed: 5 });
+  drawLogo(p, W / 2, 34 + app.safeTop, wide ? 1.3 : 1.12, t);
+
   const card = (x: number, name: string, desc: string, col: string) => {
     paperPanel(p, x, y0, cw, ch, 16);
     p.rect(x + 4, y0 + 4, cw - 8, 30, 12, p.vgrad(y0 + 4, 30, tone2(col, 0.2), col), INK, 1.8);
@@ -97,7 +110,7 @@ export function drawTitle(app: App, ui: Ui): void {
     else app.startGame('trial', true);
   }
   if (ui.button('title:import', '导入存档', x0, y0 + ch + 10, cw, 36, { fill: '#8a6a48', size: 14 })) void importFlow(app);
-  if (ui.button('title:about', '关于', x1, y0 + ch + 10, cw, 36, { fill: '#8a6a48', size: 14 })) infoPopup(app, '关于', `${GAME_TITLE}是一款原创的古风种田经营小游戏：人物、剧情、美术、音乐都是为它单独创作的，画面由代码绘制，音乐音效由程序合成。\n\n没有充值、没有广告、没有抽卡。`);
+  if (ui.button('title:about', '关于', x1, y0 + ch + 10, cw, 36, { fill: '#8a6a48', size: 14 })) infoPopup(app, '关于', `${GAME_TITLE}是一款原创的古风种田经营小游戏：人物、剧情、美术、音乐都是为它单独创作的，画面是原创的手绘水彩，加上代码绘制的界面与细节，音乐音效由程序合成。\n\n没有充值、没有广告、没有抽卡。`);
   if (app.titleMsg) p.text(app.titleMsg, W / 2, y0 + ch + 58, 12, '#ffd0c0', INK, 3, 'center', 900);
   void GOLD; void WOOD;
 }

@@ -76,3 +76,13 @@ export function walkPhase(step: number, h: number, n: number): { idx: number; fr
   const sp = Math.max(0, step) / (0.2 * h), f = Math.floor(sp);
   return { idx: n > 1 ? f % n : 0, frac: sp - f };
 }
+
+/** 路径 → 用途 */
+export function manifestRoles(m: ArtManifest): Map<string, 'full' | 'bust' | 'map'> {
+  const r = new Map<string, 'full' | 'bust' | 'map'>();
+  for (const a of Object.values(m)) {
+    for (const [role, e] of [['full', a.full], ['bust', a.bust]] as const) if (e) for (const p of Object.values(e)) r.set(p, role);
+    for (const fr of Object.values(a.map)) for (const p of fr ?? []) r.set(p, 'map');
+  }
+  return r;
+}

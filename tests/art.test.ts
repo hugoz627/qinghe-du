@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { normalizeManifest, manifestFiles, pickExpr, framesFor, walkPhase } from '../src/ui/gfx/artManifest';
+import { normalizeScenery, sceneryRoles, seasonSetFor, tierIndex } from '../src/ui/gfx/sceneryManifest';
 import { FolkSim, makeRoad, roadAt, type Want } from '../src/ui/scenes/folk';
 
 describe('人物插画清单', () => {
@@ -75,5 +76,35 @@ describe('走路不滑步', () => {
   it('FolkSim 的 odo 等于实际走过的路程', () => {
     const road = makeRoad([[0, 0], [400, 0]]); const s = new FolkSim(); let t = 0, dist = 0, px = 0, py = 0, first = true, o0 = 0;
     for (let i = 0; i < 300; i++) { t += 0.05; const o = s.step(0.05, t, [{ id: 'q', role: 'walk' }], road)[0]; if (first) { first = false; o0 = o.odo; } else dist += Math.hypot(o.x - px, o.y - py); px = o.x; py = o.y; if (i === 299) expect(o.odo - o0).toBeCloseTo(dist, 3); }
+  });
+});
+
+describe('场景插画清单', () => {
+  const raw = {
+    buildings: { house: { tiers: [{ file: 'b/h1.png', w: 100, h: 70 }, { file: 'b/h2.png', w: 110, h: 80, door: [0.2, 0.9, 0.4], couplets: true }, { file: 'b/h3.png', w: 120, h: 100 }] }, bad: { tiers: [{ w: 1 }] } },
+    props: { base: { camphor: { file: 'p/c.png', w: 50, h: 60 } }, winter: { pine: { file: 'p/w.png', w: 40, h: 60 } } },
+    bg: { title: 'bg/t.jpg', brewery: 'bg/b.jpg', junk: 5 }, ground: { grass: 'g/g.jpg', nope: 'x' },
+    crops: { su: [1, 2, 3, 4].map((i) => ({ file: `c/su${i}.png` })), dao: [{ file: 'c/d1.png' }] }, soil: { wet: 's/w.png' }, fest: { lantern: { file: 'f/l.png' } },
+  };
+  it('不合格的项被忽略；合格的补默认值', () => {
+    const m = normalizeScenery(raw);
+    expect(Object.keys(m.buildings)).toEqual(['house']);
+    expect(m.buildings.house.tiers[0].door).toEqual([0.3, 0.88, 0.36]); expect(m.buildings.house.tiers[0].couplets).toBe(false); expect(m.buildings.house.tiers[1].couplets).toBe(true);
+    expect(m.bg).toEqual({ title: 'bg/t.jpg', brewery: 'bg/b.jpg' }); expect(m.ground).toEqual({ grass: 'g/g.jpg' });
+    expect(Object.keys(m.crops)).toEqual(['su']);   // 作物必须 4 个阶段
+    expect(m.soil.wet).toBe('s/w.png'); expect(m.fest.lantern.file).toBe('f/l.png');
+    expect(normalizeScenery(null).buildings).toEqual({});
+  });
+  it('每个文件都有用途；等级对应档', () => {
+    const roles = sceneryRoles(normalizeScenery(raw));
+    expect(roles.get('b/h2.png')).toBe('bld'); expect(roles.get('bg/t.jpg')).toBe('bg'); expect(roles.get('p/c.png')).toBe('prop'); expect(roles.get('g/g.jpg')).toBe('tex'); expect(roles.get('c/su3.png')).toBe('crop');
+    expect([1, 2, 3, 4, 5, 6].map(tierIndex)).toEqual([0, 0, 1, 1, 2, 2]);
+  });
+  it('树木取哪一套：有对应套用它，没有就用春夏套并标记需要叠色', () => {
+    const m = normalizeScenery(raw);
+    expect(seasonSetFor(m, 0, false)).toEqual({ set: 'base', native: true });
+    expect(seasonSetFor(m, 3, false)).toEqual({ set: 'winter', native: true });
+    expect(seasonSetFor(m, 1, true)).toEqual({ set: 'winter', native: true });          // 春节用冬套
+    expect(seasonSetFor(m, 2, false)).toEqual({ set: 'base', native: false });          // 没有秋套：春夏套叠秋色
   });
 });

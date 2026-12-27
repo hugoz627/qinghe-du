@@ -1,6 +1,7 @@
 // 渡口小镇地图：一张连贯的画，而不是格子。规则上仍是 5×6 个地块，建造状态才显示可建位置。
 import { TOWN_COLS, TOWN_ROWS } from '../../core/data/buildings';
 import { INK, Pen, rng, tone, rgba as rgbaOf } from './pen';
+import { tileGround } from './scenery';
 import { SEASON, pal } from './palette';
 import { bamboo, bridge, roadSet, type RoadDef, cloud, fenceRun, flowers, grassTuft, hills, lampPost, mist, ripple, river, rock, sky, tree, well, type Env, reeds } from './landscape';
 
@@ -58,6 +59,7 @@ export function drawTownBg(p: Pen, W: number, H: number, e: Env, PX = 76, gridW 
   // 地面
   const gTop = 92;
   p.rect(0, gTop, W, H - gTop, 0, p.vgrad(gTop, H - gTop, se.grass[0], se.grass[1], se.grass[2]));
+  if (e.season < 3 && !e.festive) tileGround(p.c, 'grass', 0, gTop, W, H - gTop, 110, e.season === 2 ? 0.36 : 0.55);   // 冬天、春节雪地用代码画的蓝白，不盖绿草纹理   // 手绘草地纹理压在渐变上（没有纹理就只有渐变）
   p.seg(0, gTop, W, gTop, INK, 3);
   // 水彩的晕染：地面上一团团深浅不一的淡色，边缘柔和
   { const rb = rng(500 + e.season); for (let i = 0; i < Math.round(W / 9); i++) { const x = rb() * W, y = gTop + 10 + rb() * (H - gTop - 20), rr = 24 + rb() * 54, t = rb(); p.oval(x, y, rr, rr * (0.45 + rb() * 0.3), t < 0.5 ? rgbaOf(se.grass[2], 0.16) : t < 0.8 ? rgbaOf(se.grass[0], 0.2) : rgbaOf(se.path, 0.12)); } }
@@ -84,7 +86,7 @@ export function drawTownBg(p: Pen, W: number, H: number, e: Env, PX = 76, gridW 
   { const g = tileGeom(3 * TOWN_COLS, gx0, PX), by = g.base + 8; roads.push({ pts: [[24, by + 4], [(24 + g.cx) / 2, by + 8], [g.cx, g.base + 7]], width: 8, seed: 77 }); }
   roadSet(p, roads, e);
   // 路心小广场与水井（主街第二个弯）
-  { const wy = TOP + PY * 2.45, wx = roadXAt(ms, wy); p.oval(wx, wy + 6, 30, 12, tone(se.path, -0.08), INK, 2.4); p.oval(wx, wy + 5, 25, 9, tone(se.path, 0.1)); for (let k = 0; k < 9; k++) p.seg(wx - 20 + k * 5, wy + 3 + (k % 3) * 3, wx - 16 + k * 5, wy + 4 + (k % 3) * 3, 'rgba(110,80,50,0.25)', 1); well(p, wx, wy + 8, 0.82); }
+  { const wy = TOP + PY * 2.45, wx = roadXAt(ms, wy); p.oval(wx, wy + 6, 30, 12, tone(se.path, -0.08), INK, 2.4); p.oval(wx, wy + 5, 25, 9, tone(se.path, 0.1)); for (let k = 0; k < 9; k++) p.seg(wx - 20 + k * 5, wy + 3 + (k % 3) * 3, wx - 16 + k * 5, wy + 4 + (k % 3) * 3, 'rgba(110,80,50,0.25)', 1); well(p, wx, wy + 8, 0.82, e); }
   const pathY = (row: number) => TOP + row * PY + PY - 8;
   bridge(p, 2, tileGeom(3 * TOWN_COLS, gx0, PX).base + 14, 28);
   { const a1 = roadXAt(ms, TOP + PY * 1.5), a2 = roadXAt(ms, TOP + PY * 4.3); lampPost(p, a1 + 14, TOP + PY * 1.5 + 4, 0.8, e.festive, 0); lampPost(p, a2 - 14, TOP + PY * 4.3 + 4, 0.8, e.festive, 0); }

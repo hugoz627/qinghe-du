@@ -1,4 +1,5 @@
 // 小镇下方（手机）/ 右侧（宽屏）的信息面板：选中建筑的小卡，或居民一览。
+import { sceneryVersion } from '../gfx/scenery';
 import { BUILDING_BY_ID } from '../../core/data/buildings';
 import { RESIDENTS } from '../../core/data/residents';
 import { postName, residentAt } from '../../core/residents';

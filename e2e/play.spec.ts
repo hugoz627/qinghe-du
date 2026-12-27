@@ -150,3 +150,11 @@ test('小镇：点居民认出是谁并打开详情；剧情对话里说话的�
   await page.screenshot({ path: 'test-results/story-scene.png' });
   await click(page, 'choice:ok');
 });
+
+test('插画：建筑图与背景图都加载成功（缺图时游戏仍能玩，见单测与回退）', async ({ page }) => {
+  type Art = { house: boolean; brewery: boolean; bgTitle: string; bgField: string };
+  const art = () => page.evaluate(() => (window as unknown as { __qinghe: { art(): unknown } }).__qinghe.art()) as Promise<Art>;
+  await expect.poll(async () => (await art()).bgTitle, { timeout: 15000 }).toBe('ready');
+  await expect.poll(async () => { const a = await art(); return a.house && a.brewery; }, { timeout: 15000 }).toBe(true);
+  expect((await art()).bgField).not.toBe('failed');
+});

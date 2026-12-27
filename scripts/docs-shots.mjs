@@ -127,8 +127,8 @@ async function furnish(page, o = {}) {
 {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 1.5 });
   const page = await ctx.newPage();
-  for (const [name, q] of [['21-buildings-a', 'gallery=buildings&ids=house,granary,dock,market,mill,temple'], ['22-buildings-b', 'gallery=buildings&ids=brewery,loom,teahouse,apothecary,school,shed'], ['23-buildings-c', 'gallery=buildings&ids=canal,weir'], ['24-people', 'gallery=people']]) {
-    await page.goto(base + '?' + q); await page.waitForTimeout(1000); await shot(page, name);
+  for (const [name, q] of [['21-buildings-a', 'gallery=buildings&ids=house,granary,dock,market,mill,temple'], ['22-buildings-b', 'gallery=buildings&ids=brewery,loom,teahouse,apothecary,school,shed'], ['23-buildings-c', 'gallery=buildings&ids=canal,weir'], ['24-people', 'gallery=people'], ['30-buildings-autumn', 'gallery=buildings&season=2&ids=house,brewery,school,temple,market,mill'], ['31-buildings-winter', 'gallery=buildings&season=3&ids=house,brewery,school,temple,market,mill'], ['32-buildings-festival', 'gallery=buildings&season=4&ids=house,brewery,school,temple,market,mill']]) {
+    await page.goto(base + '?' + q); await page.waitForTimeout(2200); await shot(page, name);
   }
   await ctx.close();
 }

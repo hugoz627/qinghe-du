@@ -159,8 +159,9 @@ describe('微信小游戏冒烟（模拟 wx）', () => {
     expect(e.written.every((p) => p.startsWith('wxfile://usr/qh_'))).toBe(true);
   });
   it('带插画的微信包：先加载分包再加载图，图路径带分包根目录；缺图时不加载', async () => {
+    const sceneManifest = { buildings: { house: { tiers: [{ file: 'building/house-1.png', w: 100, h: 80 }, { file: 'building/house-2.png', w: 100, h: 80 }, { file: 'building/house-3.png', w: 100, h: 80 }] } }, bg: { title: 'bg/title.jpg' } };
     const manifest = { people: { tianbo: { full: 'tianbo/full.png', bust: 'tianbo/bust.png', map: { idle: ['tianbo/map-idle.png'], walk: ['tianbo/w1.png', 'tianbo/w2.png'] } } } };
-    const r = await build({ entryPoints: [join(root, 'src/wechat/game.ts')], bundle: true, format: 'iife', platform: 'neutral', target: 'es2017', write: false, minify: true, charset: 'utf8', define: { __QH_ART__: JSON.stringify({ manifest, root: 'art/', pkg: 'art' }) } });
+    const r = await build({ entryPoints: [join(root, 'src/wechat/game.ts')], bundle: true, format: 'iife', platform: 'neutral', target: 'es2017', write: false, minify: true, charset: 'utf8', define: { __QH_ART__: JSON.stringify({ people: { manifest, root: 'art/people/' }, scenery: { manifest: sceneManifest, root: 'art/scenery/' }, pkg: 'art' }) } });
     const e = env();
     vm.createContext(e.sandbox); vm.runInContext(r.outputFiles[0].text, e.sandbox);
     let now = 0; const tick = (n = 3) => { for (let i = 0; i < n; i++) { now += 33; for (const cb of e.frames.splice(0)) cb(now); } };
@@ -173,7 +174,9 @@ describe('微信小游戏冒烟（模拟 wx）', () => {
     for (let i = 0; i < 4; i++) { await new Promise((res) => setImmediate(res)); tick(4); }   // 图是异步加载的：让出事件循环再画
     expect(e.pkgs).toEqual(['art']);
     expect(e.imgs.length).toBeGreaterThan(0);
-    expect(e.imgs.every((p) => p.startsWith('art/tianbo/'))).toBe(true);   // 清单里只有田伯；别人缺图不去加载
+    expect(e.imgs.some((p) => p.startsWith('art/people/tianbo/'))).toBe(true);
+    expect(e.imgs.some((p) => p.startsWith('art/scenery/building/house-'))).toBe(true);       // 场景图也走分包路径
+    expect(e.imgs.some((p) => p.includes('tianbo') === false && p.startsWith('art/people/'))).toBe(false);   // 清单里只有田伯；别人缺图不去加载
     expect(new Set(e.imgs).size).toBe(e.imgs.length);                        // 每张图只加载一次
   });
   it('主包体积远小于官方 4MB 限制', () => {

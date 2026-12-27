@@ -7,6 +7,7 @@ import { drawFigure, drawPortraitCard } from '../gfx/people';
 import { hasFull, preload } from '../gfx/portraits';
 import { blit, sprite } from '../gfx/cache';
 import { drawLocationScene, locationFor } from '../gfx/scenes';
+import { bgState, drawBgCover, sceneryVersion } from '../gfx/scenery';
 import { townEnv } from './town';
 import { INK, Pen } from '../gfx/pen';
 import { C, type Ui } from '../ui';
@@ -41,10 +42,15 @@ export function drawStoryModal(app: App, ui: Ui, v: StoryView): void {
   // 背景：对应地点的场景（没有说话人又猜不出地点时，退回压暗的界面）
   const loc = locationFor(who?.id, v.def.title, v.pages.join(''));
   if (loc) {
-    const env = townEnv(app);
-    const spr = sprite(`story:${loc}:${env.season}:${env.festive}:${env.moon ? 1 : 0}:${Math.round(LW)}x${Math.round(app.LH)}`, LW, app.LH, 0, 0, px, (pp) => drawLocationScene(pp, loc, LW, app.LH, env));
-    if (spr.canvas) blit(ui.ctx, spr, 0, 0); else ui.rect(0, 0, LW, app.LH, '#3a4a38');
-    ui.rect(0, 0, LW, app.LH, 'rgba(20,14,8,0.12)');
+    const bs = bgState(loc);
+    if (bs === 'ready' && drawBgCover(ui.ctx, loc, 0, 0, LW, app.LH, 0.5, app.wide ? 0.4 : 0.5)) ui.rect(0, 0, LW, app.LH, 'rgba(20,14,8,0.06)');
+    else if (bs === 'loading') ui.rect(0, 0, LW, app.LH, '#2c3a30');
+    else {     // 这个地点没有手绘背景：退回代码画的场景
+      const env = townEnv(app);
+      const spr = sprite(`story:${loc}:${env.season}:${env.festive}:${env.moon ? 1 : 0}:${Math.round(LW)}x${Math.round(app.LH)}:${sceneryVersion()}`, LW, app.LH, 0, 0, px, (pp) => drawLocationScene(pp, loc, LW, app.LH, env));
+      if (spr.canvas) blit(ui.ctx, spr, 0, 0); else ui.rect(0, 0, LW, app.LH, '#3a4a38');
+      ui.rect(0, 0, LW, app.LH, 'rgba(20,14,8,0.12)');
+    }
   } else ui.rect(0, 0, LW, app.LH, 'rgba(24,16,10,0.64)');
   const textH = ui.paraHeight(text, inner, 15, 24);
   let choicesH = 0;

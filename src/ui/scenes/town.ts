@@ -1,3 +1,4 @@
+import { sceneryVersion } from '../gfx/scenery';
 import { TOWN_COLS, TOWN_ROWS, BUILDINGS, BUILDING_BY_ID } from '../../core/data/buildings';
 import { RESIDENTS } from '../../core/data/residents';
 import { goodName } from '../../core/data/goods';
@@ -12,6 +13,7 @@ import type { App } from '../app';
 import { setLW } from '../app';
 import { blit, sprite } from '../gfx/cache';
 import { drawBuildingAnim, drawBuildingStatic, SPRITE_BOX } from '../gfx/buildings';
+import { buildingDoor, buildingTier, hasBuildingArt } from '../gfx/scenery';
 import { drawFigure, drawPortrait, setFigurePx, type Pose } from '../gfx/people';
 import { INK, Pen, tone } from '../gfx/pen';
 import { GOLD, WOOD } from '../gfx/palette';
@@ -60,14 +62,14 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   const p = new Pen(c);
   setFigurePx(px);
   // 底图（缓存）
-  const bg = sprite(`townbg:${env.season}:${env.festive}:${env.moon ? 'm' : ''}:${Math.round(W)}:${Math.round(PXt)}:${Math.round(gridW)}`, W, MAP_H, 0, 0, px, (pp) => drawTownBg(pp, W, MAP_H, env, PXt, gridW));
+  const bg = sprite(`townbg:${sceneryVersion()}:${env.season}:${env.festive}:${env.moon ? 'm' : ''}:${Math.round(W)}:${Math.round(PXt)}:${Math.round(gridW)}`, W, MAP_H, 0, 0, px, (pp) => drawTownBg(pp, W, MAP_H, env, PXt, gridW));
   blit(c, bg, 0, 0);
   drawTownLive(p, W, env, app.t, gx0, PXt);
   const rows = openTownRows(st);
   const buildMode = app.buildMode;
 
   // ---- 居民：沿主街与支路走动；做工的站在自家门前；歇着的坐在井边。个头按"门高左右"。
-  const FH = 38 * Math.sqrt(SS / SPRITE_SCALE);
+  const FH = 34 * Math.sqrt(SS / SPRITE_SCALE);
   const road = sampleRoad(mainRoadPts(gx0, PXt, MAP_H), 10);
   const roadObj = makeRoad(road);
   const present = RESIDENTS.filter((rr) => st.residents[rr.id].present);
@@ -84,6 +86,8 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
       const g = tileGeom(home, gx0, PXt), id = st.buildings[home]!.id;
       // 各人有各人的站位：门前偏一侧；磨坊水车在左，所以站右；码头站在广场正中
       const side = id === 'mill' ? 1 : id === 'dock' ? 0.25 : (k % 2 ? 1 : -1);
+      const door = buildingDoor(id, st.buildings[home]!.level);     // 插画建筑：站在门前
+      if (door) { const dx = Math.max(-door.w * 0.42, Math.min(door.w * 0.42, door.dx)) * SS; return { id: rr.id, role: 'work' as const, sx: g.cx + dx + (k % 2 ? 7 : -7), sy: g.base + 9, sdir: dx >= 0 ? -1 : 1 }; }
       return { id: rr.id, role: 'work' as const, sx: g.cx + side * 24 * kk, sy: g.base + 12, sdir: side >= 0 ? -1 : 1 };
     }
     if (rs.post === 'farm' || k % 3 === 2) { // 歇着：围着水井，各占一个座
@@ -112,15 +116,16 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
       if (open && b) {
         items.push({ y: g.base, draw: () => {
           const L = b.level;
-          const spr = sprite(`b:${b.id}:${L}:${env.season}:${env.festive}`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, px * SS, (pp) => drawBuildingStatic(pp, b.id, { L, season: env.season, festive: env.festive }));
+          const spr = sprite(`b:${b.id}:${L}:${env.season}:${env.festive}:${sceneryVersion()}`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, px * SS, (pp) => drawBuildingStatic(pp, b.id, { L, season: env.season, festive: env.festive }));
           const k = SS / SPRITE_SCALE;
-          p.oval(g.cx, g.base + 2, 44 * k, 11 * k, 'rgba(120,90,50,0.16)'); p.oval(g.cx, g.base + 1, 34 * k, 7.5 * k, 'rgba(235,215,160,0.35)');
-          if ((b.id === 'dock' || b.id === 'temple') && L > 0) plaza(p, g.cx, g.base + 5, (b.id === 'dock' ? 34 : 38) * k, env);
+          const tier = hasBuildingArt(b.id, L) ? buildingTier(b.id, L) : null;     // 插画自带脚下的土地和影子
+          if (!tier) { p.oval(g.cx, g.base + 2, 44 * k, 11 * k, 'rgba(120,90,50,0.16)'); p.oval(g.cx, g.base + 1, 34 * k, 7.5 * k, 'rgba(235,215,160,0.35)'); }
+          if (!tier && (b.id === 'dock' || b.id === 'temple') && L > 0) plaza(p, g.cx, g.base + 5, (b.id === 'dock' ? 34 : 38) * k, env);
           if (app.sel.tile === i) p.oval(g.cx, g.base + 2, 40 * k, 12 * k, 'rgba(255,214,90,0.5)', GOLD.mid, 2.4);
           blit(c, spr, g.cx, g.base, SS);
           p.at(g.cx, g.base, SS, () => drawBuildingAnim(p, b.id, { L, season: env.season, festive: env.festive }, app.t));
           // 等级角标：贴在屋角（左下），缺人小图标贴在右下屋角
-          const half = (L >= 5 ? 44 : L >= 3 ? 36 : 28) * SS;
+          const half = tier ? tier.w * 0.5 * SS * 0.86 : (L >= 5 ? 44 : L >= 3 ? 36 : 28) * SS;
           if (L > 0) drawLevelBadge(p, g.cx - half + 3, g.base - 3, L);
           const def = BUILDING_BY_ID[b.id];
           if (L > 0 && def.post && !residentAt(st, b.id) && b.id !== 'house') drawNeedHand(p, g.cx + half - 2, g.base - 10, app.t);
@@ -134,7 +139,7 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   for (const f of folks) items.push({ y: f.y, draw: () => { drawFigure(p, f.id, f.x, f.y, FH, { pose: f.pose, t: app.t, dir: f.dir, facing: f.facing, expr: 'calm', seed: f.id.length * 1.7 + f.id.charCodeAt(0), step: f.odo }); if (f.bubble) drawBubble(p, f.x, f.y - FH - 4, f.bubble.text); } });
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.draw();
-  festivalLayer(app, p, { W, H: MAP_H, kk, blds, road, wellX, wellY, TOPY: TOP });
+  festivalLayer(app, p, { W, H: MAP_H, kk, blds, road, wellX, wellY, TOPY: TOP }, px);
   // 未开放的行：云雾锁住
   if (rows < TOWN_ROWS) {
     const y0 = TOP + rows * PY - 6;
@@ -175,7 +180,7 @@ function filler(app: App, p: Pen, x: number, y: number, env: Env, i: number, px:
   const ORDER = [5, 0, 2, 6, 1, 4, 3, 0, 5, 2, 6, 4, 1, 5, 0, 3, 6, 2, 5, 1, 4, 0, 6, 2, 5, 3, 1, 6, 0, 4];
   const kind = ORDER[i % ORDER.length] % FILLER_KINDS;
   const k = SS / SPRITE_SCALE * (kind === 3 ? 0.7 : kind === 1 ? 0.8 : 0.9);
-  const spr = sprite(`fill:${kind}:${env.season}:${env.festive}:${env.moon ? 'm' : ''}:${i % 4}`, FILLER_BOX.w, FILLER_BOX.h, FILLER_BOX.ox, FILLER_BOX.oy, px * k, (pp) => drawFiller(pp, kind, env, i % 4));
+  const spr = sprite(`fill:${sceneryVersion()}:${kind}:${env.season}:${env.festive}:${env.moon ? 'm' : ''}:${i % 4}`, FILLER_BOX.w, FILLER_BOX.h, FILLER_BOX.ox, FILLER_BOX.oy, px * k, (pp) => drawFiller(pp, kind, env, i % 4));
   const sway = kind === 5 || kind === 6 || kind === 1 ? Math.sin(app.t * 1.1 + i) * 0.016 : 0;
   const c = p.c; if (sway) { c.save(); c.translate(x, y); c.rotate(sway); c.translate(-x, -y); }
   blit(c, spr, x, y - 4, k);
@@ -190,32 +195,42 @@ function plaza(p: Pen, x: number, y: number, rx: number, env: Env): void {
   p.seg(x - rx * 0.7, y + 1, x + rx * 0.7, y + 1, 'rgba(110,80,50,0.2)', 1);
 }
 /** 节庆装扮：春节雪夜（灯光、灯笼串、烟花）、清明（柳、风筝、薄绿雾）、端午（龙舟、艾草）、中秋（大月亮、圆灯笼、月饼）。 */
-function festivalLayer(app: App, p: Pen, o: { W: number; H: number; kk: number; blds: { cx: number; base: number; id: string }[]; road: [number, number][]; wellX: number; wellY: number; TOPY: number }): void {
+function festivalLayer(app: App, p: Pen, o: { W: number; H: number; kk: number; blds: { cx: number; base: number; id: string }[]; road: [number, number][]; wellX: number; wellY: number; TOPY: number }, px: number): void {
   const d = app.decor, t = app.t;
   if (!d) return;
   const { W, H, kk, blds, road } = o;
   const rx = (y: number) => road[Math.max(0, road.findIndex((q) => q[1] >= y))][0];
+  // 不动的部分（夜色、窗里的暖光、挂着的灯笼串、门前的月饼……）整张缓存；每帧只画会动的：烟花、风筝、龙舟、飘絮
+  const sig = blds.map((b) => `${Math.round(b.cx)},${Math.round(b.base)}`).join(';');
+  const stat = sprite(`fest:${sceneryVersion()}:${d}:${Math.round(W)}x${Math.round(H)}:${sig}`, W, H, 0, 0, px, (pp) => {
+    if (d === 'spring') {
+      nightWash(pp, 0, 0, W, H, 0.44, '22,32,104');
+      // 暖光：窗里透出的灯、门前雪地上的一摊光；红与金在冷色里更跳
+      for (const b of blds) { pp.oval(b.cx, b.base + 6, 30 * kk, 7 * kk, 'rgba(255,190,96,0.22)'); glow(pp, b.cx, b.base - 12 * kk, 34 * kk, 0.2); glow(pp, b.cx - 12 * kk, b.base - 20 * kk, 9 * kk, 0.5, '255,170,80'); glow(pp, b.cx + 13 * kk, b.base - 20 * kk, 9 * kk, 0.5, '255,170,80'); }
+      for (const f of [1.0, 2.05, 3.2, 4.4]) { const y = TOP + PY * f, x = rx(y); lanternString(pp, x - 62, x + 62, y - 6, 0, 6); }
+    } else if (d === 'qingming') {
+      pp.rect(0, 0, W, H, 0, 'rgba(176,230,186,0.16)');
+    } else if (d === 'duanwu') {
+      for (const b of blds) mugwort(pp, b.cx + 20 * kk, b.base - 1);
+      for (const [x, y] of [[o.wellX - 40, o.wellY - 6], [o.wellX + 40, o.wellY - 6]]) mugwort(pp, x, y);
+    } else if (d === 'zhongqiu') {
+      nightWash(pp, 0, 0, W, H, 0.2, '28,42,120');
+      glow(pp, W * 0.72, 40, 240, 0.2, '210,230,255');   // 月光洒下来：清亮偏冷
+      bigMoon(pp, W * 0.72, 40, 20);
+      for (const b of blds) { pp.oval(b.cx, b.base + 6, 28 * kk, 7 * kk, 'rgba(255,225,150,0.2)'); glow(pp, b.cx, b.base - 12 * kk, 28 * kk, 0.2); }
+      for (const f of [1.2, 2.6, 3.9]) { const y = TOP + PY * f, x = rx(y); lanternString(pp, x - 62, x + 62, y - 6, 0, 5, true); }
+      mooncakes(pp, o.wellX + 30, o.wellY + 14);
+    }
+  }, false);
+  blit(p.c, stat, 0, 0);
   if (d === 'spring') {
-    nightWash(p, 0, 0, W, H, 0.22, '30,44,120');
-    // 暖光：窗里透出的灯、门前雪地上的一摊光；红与金在冷色里更跳
-    for (const b of blds) { p.oval(b.cx, b.base + 7, 34 * kk, 8 * kk, 'rgba(255,184,84,0.2)'); glow(p, b.cx, b.base - 16 * kk, 46 * kk, 0.5); glow(p, b.cx - 12 * kk, b.base - 24 * kk, 18 * kk, 0.5, '255,150,70'); glow(p, b.cx + 14 * kk, b.base - 24 * kk, 18 * kk, 0.5, '255,150,70'); }
-    for (const f of [1.0, 2.05, 3.2, 4.4]) { const y = TOP + PY * f, x = rx(y); lanternString(p, x - 62, x + 62, y - 6, t, 6); }
     fireworks(p, 24, W - 24, 8, 240, t, 3);
+    for (const f of [1.0, 3.2]) { const y = TOP + PY * f, x = rx(y), sw = Math.sin(t * 2 + f) * 2; glow(p, x - 30 + sw, y + 8, 12, 0.3 + 0.1 * Math.sin(t * 3 + f)); glow(p, x + 30 - sw, y + 8, 12, 0.3 + 0.1 * Math.sin(t * 3 + f + 1)); }   // 灯笼光轻轻闪
   } else if (d === 'qingming') {
-    p.rect(0, 0, W, H, 0, 'rgba(176,230,186,0.16)');
     for (let i = 0; i < 16; i++) { const x = ((i * 53 + t * 14) % (W + 20)) - 10, y = (i * 41 + t * 22) % (H - 100) + 90; p.circle(x + Math.sin(t + i) * 6, y, 1.8, 'rgba(255,255,255,0.8)'); }
     kite(p, W * 0.2, 60 + Math.sin(t) * 5, t, '#ef6a5a', W * 0.2 - 20, 150); kite(p, W * 0.55, 40 + Math.sin(t + 1) * 5, t, '#4f9ad0', W * 0.55 + 30, 140); kite(p, W * 0.82, 70 + Math.sin(t + 2) * 5, t, '#f2c14e', W * 0.82 + 10, 160);
   } else if (d === 'duanwu') {
     dragonBoat(p, ((t * 20) % (W + 220)) - 100, 86, t, 0.62);
-    for (const b of blds) mugwort(p, b.cx + 20 * kk, b.base - 1);
-    for (const [x, y] of [[o.wellX - 40, o.wellY - 6], [o.wellX + 40, o.wellY - 6]]) mugwort(p, x, y);
-  } else if (d === 'zhongqiu') {
-    nightWash(p, 0, 0, W, H, 0.12, '34,50,130');
-    glow(p, W * 0.72, 40, 240, 0.2, '210,230,255');   // 月光洒下来：清亮偏冷
-    bigMoon(p, W * 0.72, 40, 20);
-    for (const b of blds) { p.oval(b.cx, b.base + 7, 32 * kk, 8 * kk, 'rgba(255,225,150,0.26)'); glow(p, b.cx, b.base - 14 * kk, 34 * kk, 0.36); }
-    for (const f of [1.2, 2.6, 3.9]) { const y = TOP + PY * f, x = rx(y); lanternString(p, x - 62, x + 62, y - 6, t, 5, true); }
-    mooncakes(p, o.wellX + 30, o.wellY + 14);
   }
 }
 /** 说话的小气泡：纸色圆角框 + 小尾巴 */

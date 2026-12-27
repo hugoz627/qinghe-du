@@ -2,7 +2,8 @@ import { App } from '../ui/app';
 import { advanceDay } from '../core/tick';
 import { createWebPlatform, fitCanvas } from '../platform/web';
 import { setArtSource } from '../ui/gfx/portraits';
-import { webArtSource } from './artSource';
+import { setScenerySource, preloadScenery, sceneryVersion, hasBuildingArt, bgState } from '../ui/gfx/scenery';
+import { webArtSources } from './artSource';
 
 declare global { interface Window { __qinghe?: unknown } }
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -14,7 +15,7 @@ else boot();
 
 function boot(): void {
 const plat = createWebPlatform(canvas);
-setArtSource(webArtSource());
+{ const src = webArtSources(); setArtSource(src.people); setScenerySource(src.scenery); preloadScenery(); }
 fitCanvas(canvas, plat);
 const app = new App(plat);
 if (qs.has('seed')) app.fixedSeed = +(qs.get('seed') ?? 0) | 0;
@@ -30,5 +31,7 @@ window.__qinghe = {
   scene: () => app.scene,
   advance: (n: number) => { const st = app.session!.state; for (let i = 0; i < n; i++) advanceDay(st); app.session!.touch(); },
   exportText: () => app.session!.exportText(),
+  /** 插画加载情况（测试用）：建筑图、背景图是否已就绪 */
+  art: () => ({ version: sceneryVersion(), house: hasBuildingArt('house', 3), brewery: hasBuildingArt('brewery', 5), bgTitle: bgState('title'), bgField: bgState('field') }),
 };
 }

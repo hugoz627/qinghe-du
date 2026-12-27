@@ -1,3 +1,4 @@
+import { sceneryVersion } from './gfx/scenery';
 import { CHAPTERS } from '../core/data/chapters';
 import { canChoose } from '../core/effects';
 import { finishIntro, resolveFinale, resolveOpening } from '../core/chapters';
@@ -189,7 +190,7 @@ export class App {
   private drawWideBackdrop(ctx: CanvasRenderingContext2D, rect: Rect, season: number): void {
     const p = new Pen(ctx), env = { season, festive: this.spring, snow: season === 3 || this.spring }, px = this.scale * this.dpr;
     ctx.save(); ctx.translate(rect.x, rect.y); ctx.beginPath(); ctx.rect(0, 0, rect.w, rect.h); ctx.clip();
-    blit(ctx, sprite(`widebg:${season}:${this.spring}:${Math.round(rect.w)}x${Math.round(rect.h)}`, rect.w, rect.h, 0, 0, px, (pp) => drawWideBg(pp, rect.w, rect.h, env)), 0, 0);
+    blit(ctx, sprite(`widebg:${sceneryVersion()}:${season}:${this.spring}:${Math.round(rect.w)}x${Math.round(rect.h)}`, rect.w, rect.h, 0, 0, px, (pp) => drawWideBg(pp, rect.w, rect.h, env)), 0, 0);
     drawFarmLive(p, rect.w, 200, env, this.t);
     ctx.restore();
   }

@@ -1,3 +1,4 @@
+import { sceneryVersion } from '../gfx/scenery';
 import { GAME_TITLE } from '../../core/brand';
 import { exportSave } from '../../core/save';
 import type { App } from '../app';

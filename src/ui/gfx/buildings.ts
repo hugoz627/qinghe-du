@@ -1,6 +1,8 @@
 // 建筑：3/4 俯视（斜投影），正面 + 右侧面 + 屋顶三个面，光从左上来。
 // 坐标：原点在建筑底边中点，向上为负 y，设计宽度约 ±60，高度 ≤ 122。
 import { INK, Pen, rgba, tau, tone } from './pen';
+import { bakePx, blit } from './cache';
+import { buildingArtSprite, hasBuildingArt } from './scenery';
 import { CLOTH, GOLD, RED, SEASON, STONE, THATCH, TILE, WALL, WOOD } from './palette';
 
 export interface BOpts { L: number; season: number; festive: boolean }
@@ -375,12 +377,16 @@ export const HAS_ART = (id: string): boolean => id in REGISTRY;
 export function drawBuildingStatic(p: Pen, id: string, o: BOpts): void {
   FEST = o.festive;
   if (o.L <= 0) { ruin(p, o); return; }
+  // 手绘插画优先：图到了就用图（带季节、积雪、春节装饰的精灵），没有就用下面代码画的
+  const art = buildingArtSprite(id, o.L, { season: o.season, festive: o.festive }, bakePx());
+  if (art) { blit(p.c, art, 0, 0, 1); return; }
   const f = REGISTRY[id];
   if (f) f(p, o);
   else generic(p, id, o);
 }
 /** 动态部分：炊烟、水车、船、旗……直接画在屏幕上（坐标系同静态部分） */
 export function drawBuildingAnim(p: Pen, id: string, o: BOpts, t: number): void {
+  if (hasBuildingArt(id, o.L)) return;     // 插画里自带炊烟、旗幡，不再叠代码画的动画
   const T = tierOf(o.L);
   if (o.L <= 0) return;
   const smoke = (x: number, y: number) => {
