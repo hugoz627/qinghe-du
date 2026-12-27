@@ -1,7 +1,8 @@
 // 即时模式 Canvas UI 工具：每帧重绘，按钮在绘制时检测点击。
 // 所有坐标是"逻辑像素"（宽度固定 390），由 App 统一缩放。
 
-import { INK, tone } from './gfx/pen';
+import { INK, Pen, tone } from './gfx/pen';
+import { paperPanel } from './scenes/widgets';
 
 export const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","WenQuanYi Micro Hei",sans-serif';
 export const C = {
@@ -83,6 +84,13 @@ export class Ui {
   rect(x: number, y: number, w: number, h: number, fill: string): void { this.ctx.fillStyle = fill; this.ctx.fillRect(x, y, w, h); }
   rrect(x: number, y: number, w: number, h: number, r: number, fill?: string, stroke?: string, lw = 1): void {
     const c = this.ctx;
+    if (fill && stroke === C.line) { // 旧界面里的"纸面板/纸卡片"统一换成木框纸面与带厚度的纸卡
+      const pen = new Pen(c);
+      if (fill.startsWith('rgba(244,236,216')) { paperPanel(pen, x, y, w, h, Math.max(r, 12)); return; }
+      if (fill === '#fffaf0' || fill.startsWith('rgba(255,250,240')) {
+        pen.rect(x + 1, y + 2.6, w, h, r, 'rgba(60,40,20,0.22)'); pen.rect(x, y, w, h, r, pen.vgrad(y, h, '#fffbef', '#f1e6c8'), INK, 1.8); pen.seg(x + r, y + 2.4, x + w - r, y + 2.4, 'rgba(255,255,255,0.8)', 1.2); return;
+      }
+    }
     r = Math.min(r, w / 2, h / 2);
     c.beginPath();
     c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r);

@@ -1,7 +1,7 @@
 // 界面部件：木、纸、布。所有部件都走 gfx/pen 的同一套描边与明暗（见 docs/art.md）。
 import type { App } from '../app';
 import { INK, Pen, tone } from '../gfx/pen';
-import { GOLD, WOOD } from '../gfx/palette';
+import { GOLD, RED, WOOD } from '../gfx/palette';
 import type { Ui } from '../ui';
 
 export const PAPER = { hi: '#fbf3dc', mid: '#f1e5c4', lo: '#e2d3ac' };
@@ -55,4 +55,21 @@ export function drawBuildButton(app: App, ui: Ui, x: number, y: number, active: 
   });
   p.text('建造', x + w / 2, y + dy + h - 14, 11.5, '#fff6dc', INK, 3, 'center', 900);
   return ui.hit('town:build', '建造', x, y, w, h);
+}
+
+/** 弹层标题牌：压在面板上沿的木牌，两端有布结。 */
+export function titleTag(p: Pen, cx: number, y: number, text: string, maxW: number): void {
+  const w = Math.min(maxW, p.measure(text, 17, 900) + 64), h = 34, x = cx - w / 2;
+  p.rect(x + 1.5, y + 3.5, w, h, 12, 'rgba(36,24,14,0.3)');
+  p.rect(x, y, w, h, 12, p.vgrad(y, h, '#e8b478', WOOD.mid, '#8a5230'), INK, 2.6);
+  p.seg(x + 12, y + 5, x + w - 12, y + 5, 'rgba(255,235,200,0.6)', 1.6);
+  for (const sx of [x + 9, x + w - 9]) p.circle(sx, y + h / 2, 2.6, '#c8b8a0', INK, 1.3);
+  p.text(text, cx, y + h / 2 + 1, 17, '#fff6dc', INK, 3.6, 'center', 900);
+}
+/** 圆形关闭钮 */
+export function closeKnob(ui: Ui, id: string, x: number, y: number, r = 15): boolean {
+  const p = new Pen(ui.ctx), down = ui.pressed(x - r, y - r, r * 2, r * 2), dy = down ? 1.5 : 0;
+  p.circle(x, y + 2.4, r, tone(RED.lo, -0.2), INK, 2); p.circle(x, y + dy, r, p.vgrad(y - r, r * 2, '#ff8a70', RED.mid, RED.lo), INK, 2.2);
+  p.seg(x - 5, y - 5 + dy, x + 5, y + 5 + dy, '#fff6dc', 3); p.seg(x + 5, y - 5 + dy, x - 5, y + 5 + dy, '#fff6dc', 3);
+  return ui.hit(id, '×', x - r, y - r, r * 2, r * 2);
 }

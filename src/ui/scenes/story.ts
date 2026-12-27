@@ -2,7 +2,11 @@ import { canChoose, needText } from '../../core/effects';
 import type { Choice, StoryDef } from '../../core/story';
 import type { App } from '../app';
 import { LW } from '../app';
+import { RESIDENTS } from '../../core/data/residents';
+import { drawPortraitCard } from '../gfx/people';
+import { INK, Pen } from '../gfx/pen';
 import { C, type Ui } from '../ui';
+import { paperPanel, titleTag } from './widgets';
 
 export interface StoryView {
   def: StoryDef;
@@ -19,10 +23,11 @@ export interface StoryView {
 
 export function drawStoryModal(app: App, ui: Ui, v: StoryView): void {
   const st = app.session!.state;
-  ui.rect(0, 0, LW, app.LH, 'rgba(30,22,14,0.62)');
-  const cw = 350, cx = (LW - cw) / 2;
-  const top = app.safeTop + 36, maxH = app.LH - top - app.safeBottom - 24;
-  const inner = cw - 36;
+  const pen = new Pen(ui.ctx);
+  ui.rect(0, 0, LW, app.LH, 'rgba(24,16,10,0.64)');
+  const cw = app.wide ? 560 : 350, cx = (LW - cw) / 2;
+  const top = app.safeTop + 48, maxH = app.LH - top - app.safeBottom - 24;
+  const inner = cw - 40;
   const last = v.page >= v.pages.length - 1;
   const showChoices = v.result === null && last;
   const text = v.result !== null ? v.result : v.pages[v.page];
@@ -32,13 +37,15 @@ export function drawStoryModal(app: App, ui: Ui, v: StoryView): void {
   let choicesH = 0;
   if (showChoices) for (const c of choices) choicesH += choiceHeight(ui, c, inner) + 8;
   const bodyH = textH + 14 + (showChoices ? choicesH : 46);
-  const cardH = Math.min(maxH, 60 + bodyH + 10);
+  const cardH = Math.min(maxH, 52 + bodyH + 10);
   const cy = Math.max(top, (app.LH - cardH) / 2 - 10);
-  ui.rrect(cx, cy, cw, cardH, 14, C.paper, C.ink2, 1.5);
-  ui.rrect(cx, cy, cw, 44, 14, C.paper2); ui.rect(cx, cy + 30, cw, 14, C.paper2);
-  ui.text(v.def.title, cx + cw / 2, cy + 22, { size: 17, bold: true, align: 'center', base: 'middle', color: C.ink });
-  if (v.pages.length > 1 && v.result === null) ui.text(`${v.page + 1}/${v.pages.length}`, cx + cw - 14, cy + 22, { size: 11, color: C.ink3, align: 'right', base: 'middle' });
-  const bx = cx + 18, by = cy + 54, bh = cardH - 64;
+  paperPanel(pen, cx, cy, cw, cardH, 18);
+  titleTag(pen, LW / 2, cy - 14, v.def.title, cw - 90);
+  // 讲话的人：事件 id 里带居民名时，在左上角露一张头像
+  const who = RESIDENTS.find((q) => v.def.id.includes(q.id));
+  if (who) drawPortraitCard(pen, who.id, cx + 12, cy - 30, 54);
+  if (v.pages.length > 1 && v.result === null) pen.text(`${v.page + 1}/${v.pages.length}`, cx + cw - 20, cy + 22, 11, C.ink3, undefined, 0, 'right', 700);
+  const bx = cx + 20, by = cy + (who ? 40 : 34), bh = cardH - (who ? 50 : 44);
   const key = 'story';
   ui.resetScroll(key + v.page + (v.result ? 'r' : ''));
   ui.scrollArea(key + v.page + (v.result ? 'r' : ''), bx - 4, by, inner + 8, bh, bodyH + 6, () => {
@@ -68,7 +75,7 @@ function choiceHeight(ui: Ui, c: Choice, w: number): number {
 }
 function choiceButton(ui: Ui, id: string, label: string, hint: string, x: number, y: number, w: number, h: number, ok: boolean): boolean {
   const down = ok && ui.pressed(x, y, w, h);
-  ui.rrect(x, y + (down ? 1 : 0), w, h, 10, ok ? '#fffaf0' : '#e0d8c4', ok ? C.green : C.line, ok ? 1.6 : 1);
+  { const pn = new Pen(ui.ctx), dy = down ? 1.5 : 0; pn.rect(x, y + 3, w, h - 1, 11, ok ? '#8aa870' : '#b8ae96', INK, 1.8); pn.rect(x, y + dy, w, h - 3, 11, ok ? pn.vgrad(y, h, '#fffdf2', '#eadfbc') : '#e0d8c4', INK, 1.8); }
   ui.text(label, x + 12, y + 10, { size: 15, bold: true, color: ok ? C.greenD : C.ink3, max: w - 24 });
   if (hint) ui.para(hint, x + 12, y + 33, w - 24, { size: 12, lh: 17, color: ok ? C.ink2 : C.ink3 });
   return ui.hit(id, label, x, y, w, h) && ok;

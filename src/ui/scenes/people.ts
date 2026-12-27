@@ -6,7 +6,8 @@ import { storyAvailable } from '../../core/residentStory';
 import { startResidentStory } from './storyStart';
 import type { App } from '../app';
 import { LW } from '../app';
-import { drawPortrait } from '../art';
+import { drawPortraitCard } from '../gfx/people';
+import { Pen } from '../gfx/pen';
 import { C, type Rect, type Ui } from '../ui';
 
 const SK: Record<string, string> = { farm: '农', craft: '工', trade: '商', water: '水', lore: '文' };
@@ -15,28 +16,26 @@ export function drawPeople(app: App, ui: Ui, r: Rect): void {
   const st = app.session!.state;
   const list = RESIDENTS.filter((x) => st.residents[x.id].present);
   const later = RESIDENTS.filter((x) => !st.residents[x.id].present);
-  const rowH = 92;
-  const contentH = list.length * (rowH + 8) + 40 + later.length * 30;
+  const rowH = 92, cols = LW > 560 ? 2 : 1, cw = (LW - 20 - (cols - 1) * 10) / cols;
+  const rowsN = Math.ceil(list.length / cols);
+  const contentH = rowsN * (rowH + 8) + 40 + later.length * 30;
   ui.scrollArea('people', 0, r.y, LW, r.h, contentH, () => {
-    let y = r.y + 8;
-    for (const def of list) {
+    list.forEach((def, k) => {
       const rs = st.residents[def.id];
-      ui.rrect(10, y, LW - 20, rowH, 12, 'rgba(244,236,216,0.94)', C.line);
-      drawPortrait(ui.ctx, 18, y + 12, 64, def.look);
-      ui.text(def.name, 92, y + 10, { size: 17, bold: true });
-      ui.text(`${def.title} · ${def.age}岁 · 擅${SK[def.skill]}`, 92 + ui.measure(def.name, 17, true) + 8, y + 14, { size: 12, color: C.ink2 });
-      ui.text(`${rs.level} 级`, 92, y + 38, { size: 13, bold: true, color: C.greenD });
-      ui.bar(136, y + 42, 80, 6, rs.trust / 100, C.red);
-      ui.text(`信赖 ${Math.round(rs.trust)}`, 222, y + 38, { size: 12, color: C.ink2 });
-      ui.text(postName(rs.post), 92, y + 62, { size: 13, color: rs.post ? C.greenD : C.ink3, bold: true });
+      const x = 10 + (k % cols) * (cw + 10), y = r.y + 8 + Math.floor(k / cols) * (rowH + 8);
+      ui.rrect(x, y, cw, rowH, 12, 'rgba(244,236,216,0.94)', C.line);
+      drawPortraitCard(new Pen(ui.ctx), def.id, x + 8, y + 14, 62);
+      ui.text(def.name, x + 82, y + 10, { size: 17, bold: true });
+      ui.text(`${def.title} · ${def.age}岁 · 擅${SK[def.skill]}`, x + 82 + ui.measure(def.name, 17, true) + 8, y + 14, { size: 12, color: C.ink2, max: cw - 100 - ui.measure(def.name, 17, true) });
+      ui.text(`${rs.level} 级`, x + 82, y + 38, { size: 13, bold: true, color: C.greenD });
+      ui.bar(x + 126, y + 42, 80, 6, rs.trust / 100, C.red);
+      ui.text(`信赖 ${Math.round(rs.trust)}`, x + 212, y + 38, { size: 12, color: C.ink2 });
+      ui.text(postName(rs.post), x + 82, y + 62, { size: 13, color: rs.post ? C.greenD : C.ink3, bold: true });
       const avail = storyAvailable(st, def.id);
-      if (avail === 'ready') { ui.rrect(LW - 84, y + 10, 62, 22, 11, C.red); ui.text('有话说', LW - 53, y + 21, { size: 12, color: '#fff', bold: true, align: 'center', base: 'middle' }); }
-      if (ui.hit('res:' + def.id, def.name, 10, y, LW - 20, rowH)) { app.sfx('tap'); openResident(app, def.id); }
-      y += rowH + 8;
-    }
-    if (later.length) {
-      ui.text('尚未到渡口的人：随主线章节陆续到来。', 14, y + 4, { size: 12, color: C.ink3 });
-    }
+      if (avail === 'ready') { ui.rrect(x + cw - 74, y + 10, 62, 22, 11, C.red); ui.text('有话说', x + cw - 43, y + 21, { size: 12, color: '#fff', bold: true, align: 'center', base: 'middle' }); }
+      if (ui.hit('res:' + def.id, def.name, x, y, cw, rowH)) { app.sfx('tap'); openResident(app, def.id); }
+    });
+    if (later.length) ui.text('尚未到渡口的人：随主线章节陆续到来。', 14, r.y + 8 + rowsN * (rowH + 8) + 4, { size: 12, color: C.ink3 });
   });
 }
 
@@ -48,7 +47,7 @@ function openResident(app: App, id: string): void {
     draw: (ui, x, y, w, close) => {
       const rs = st.residents[id];
       let h = 0;
-      drawPortrait(ui.ctx, x, y, 72, def.look);
+      drawPortraitCard(new Pen(ui.ctx), id, x, y, 72);
       ui.text(`${rs.level} 级 / ${MAX_RESIDENT_LEVEL}`, x + 84, y + 4, { size: 15, bold: true, color: C.greenD });
       ui.text(`信赖 ${Math.round(rs.trust)}/100`, x + 84, y + 26, { size: 13, color: C.ink2 });
       ui.text(`喜好：${def.likes}`, x + 84, y + 48, { size: 12, color: C.ink2, max: w - 84 });

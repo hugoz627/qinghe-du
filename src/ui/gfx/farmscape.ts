@@ -17,6 +17,16 @@ export function drawFarmBg(p: Pen, W: number, H: number, e: Env): void {
   for (let i = 0; i < 9; i++) p.oval(r() * W, gy + 4 + r() * 10, 14 + r() * 16, 3 + r() * 3, 'rgba(255,255,255,0.12)');
   fenceRun(p, 108, gy + 8, W - 216, e);
 }
+/** 宽屏时非地图页的背景：上半是山水远景，下半是田野与篱笆，整屏铺满。 */
+export function drawWideBg(p: Pen, W: number, H: number, e: Env): void {
+  const se = SEASON[e.season], r = rng(5 + e.season), hz = Math.min(H * 0.34, 240);
+  drawFarmBg(p, W, hz, e);
+  p.rect(0, hz - 20, W, H - hz + 20, 0, p.vgrad(hz - 20, H - hz + 20, se.grass[0], se.grass[1], se.grass[2]));
+  p.seg(0, hz - 20, W, hz - 20, INK, 3);
+  for (let i = 0; i < Math.round(W / 36); i++) p.oval(r() * W, hz + r() * (H - hz), 24 + r() * 40, 5 + r() * 6, 'rgba(255,255,255,0.08)');
+  // 田垄的纹理：远处一片整齐的田
+  for (let k = 0; k < 7; k++) { const y = hz + 14 + k * 26; for (let x = (k % 2) * 24; x < W; x += 52) p.oval(x + 20, y, 20 - k, 4, 'rgba(70,48,20,0.07)'); }
+}
 /** 会动的部分：云、飞鸟、薄雾 */
 export function drawFarmLive(p: Pen, W: number, H: number, e: Env, t: number): void {
   cloud(p, ((t * 4 + 60) % (W + 120)) - 60, 18, 0.7, e); cloud(p, ((t * 2.4 + 250) % (W + 120)) - 60, 40, 0.5, e);

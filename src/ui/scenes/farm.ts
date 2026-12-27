@@ -9,7 +9,7 @@ import {
 import { farmers } from '../../core/residents';
 import { buildingLevel, itemCount } from '../../core/state';
 import type { App } from '../app';
-import { LW } from '../app';
+import { LW, setLW } from '../app';
 import { blit, sprite } from '../gfx/cache';
 import { drawBuildingAnim, drawBuildingStatic, SPRITE_BOX } from '../gfx/buildings';
 import { CROP_BOX, cropStage, drawCropStatic } from '../gfx/crops';
@@ -70,8 +70,10 @@ export function drawFarm(app: App, ui: Ui, r: Rect): void {
   const gh = FARM_ROWS * CELL + (FARM_ROWS - 1) * GAP;
   const SB = Math.max(96, Math.min(140, r.h - gh - 230));
   app.farmSB = SB; app.farmTop = r.y;
-  scenery(app, ui, 0, r.y, LW, SB);
-  const gx = 24 + (LW - 24 - gw - 12) / 2, gy = r.y + SB + 10;
+  const wide = app.wide, PWm = wide ? Math.min(480, r.w - gw - 130) : 0;
+  scenery(app, ui, wide ? r.x : 0, r.y, wide ? r.w : LW, SB);
+  const gx = wide ? r.x + Math.max(30, (r.w - (24 + gw + 12 + 50 + PWm)) / 2) + 24 : 24 + (LW - 24 - gw - 12) / 2, gy = r.y + SB + 10;
+  app.farmGX = gx;
   const c = ui.ctx, pen = new Pen(c), px = app.scale * app.dpr;
   // 田块底：土埂 + 水渠
   pen.rect(gx - 8, gy - 8, gw + 16, gh + 16, 12, pen.vgrad(gy - 8, gh + 16, '#b98b58', '#8a6238'), INK, 2.8);
@@ -135,9 +137,18 @@ export function drawFarm(app: App, ui: Ui, r: Rect): void {
   }
   // 飞入仓库的收成
   app.flies = app.flies.filter((f) => drawFly(pen, f, app.t));
-  // 面板
-  const py = gy + gh + 14;
-  const ph = r.y + r.h - py + 2;
+  // 面板：手机在田下方；宽屏在田右侧，整栏贴着田块顶部
+  const px0 = gx + gw + 26 + 12 + 24;
+  if (wide) {
+    const PW = Math.min(480, r.x + r.w - px0 - 16), lw0 = LW;
+    c.save(); c.translate(px0, 0); ui.ox += px0; setLW(PW);
+    drawFarmPanel(app, ui, pen, gy - 8, r.y + r.h - (gy - 8) - 10, ripeN, dryN, emptyN);
+    setLW(lw0); ui.ox -= px0; c.restore();
+  } else drawFarmPanel(app, ui, pen, gy + gh + 14, r.y + r.h - (gy + gh + 14) + 2, ripeN, dryN, emptyN);
+}
+
+function drawFarmPanel(app: App, ui: Ui, pen: Pen, py: number, ph: number, ripeN: number, dryN: number, emptyN: number): void {
+  const st = app.session!.state, d = dateOf(st.day);
   paperPanel(pen, 6, py, LW - 12, ph, 16);
   const bw = (LW - 16 - 24 - 3 * 6) / 4;
   const by = py + 8;
@@ -212,7 +223,7 @@ function spawnFlies(app: App, all: boolean, only = -1): void {
   const barn = app.barn;
   if (!barn) return;
   const gw = FARM_COLS * CELL + (FARM_COLS - 1) * GAP;
-  const SB = app.farmSB, gx = 24 + (LW - 24 - gw - 12) / 2, gy = app.farmTop + SB + 10;
+  const SB = app.farmSB, gx = app.farmGX, gy = app.farmTop + SB + 10;
   let k = 0;
   st.plots.forEach((pl, i) => {
     if (!pl.crop || !isRipe(pl) || (!all && i !== only)) return;

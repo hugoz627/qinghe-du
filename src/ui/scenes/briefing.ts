@@ -11,7 +11,9 @@ import { foodNeed, foodStock, goodsCount, popCapacity, storageCap } from '../../
 import { WEATHER_NAMES } from '../../core/tick';
 import type { GameState } from '../../core/types';
 import type { App } from '../app';
-import { drawIcon, drawPortrait } from '../art';
+import { drawIcon } from '../gfx/icons';
+import { drawPortraitCard } from '../gfx/people';
+import { Pen } from '../gfx/pen';
 import { C, type Ui } from '../ui';
 
 const WEATHER_TIP: Record<string, string> = {
@@ -89,7 +91,7 @@ export function drawBriefing(app: App, ui: Ui, x: number, y: number, w: number, 
     ui.text('居民动态', x + pad, yy + 6, { size: 13, bold: true });
     present.forEach((r, i) => {
       const rs = st.residents[r.id];
-      drawPortrait(ui.ctx, x + pad, yy + 26 + i * 34, 28, r.look);
+      drawPortraitCard(new Pen(ui.ctx), r.id, x + pad, yy + 26 + i * 34, 28);
       let act = postName(rs.post);
       if (rs.post && rs.post !== 'farm') { const b = st.buildings.find((bb) => bb && bb.id === rs.post && bb.level > 0); act += b && BUILDING_BY_ID[rs.post].recipes ? `：${BUILDING_BY_ID[rs.post].recipes![b.recipe]?.name ?? ''}` : ''; }
       ui.text(r.name, x + pad + 36, yy + 26 + i * 34, { size: 12.5, bold: true });

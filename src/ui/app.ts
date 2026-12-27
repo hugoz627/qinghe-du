@@ -20,7 +20,10 @@ import { drawPopup, type Popup } from './scenes/popup';
 import { currentFestival, festivalDecor } from './scenes/festivalHook';
 import { BGM_FOR_SEASON } from './audioMap';
 import { dateOf } from '../core/calendar';
-import { drawBackdrop, skyGradient, weatherFx } from './art';
+import { drawBackdrop, skyGradient, weatherFx } from './gfx/ambient';
+import { blit, sprite } from './gfx/cache';
+import { drawFarmLive, drawWideBg } from './gfx/farmscape';
+import { Pen } from './gfx/pen';
 
 /** 逻辑宽度。手机竖屏固定 390；电脑宽屏时随窗口变宽（界面按宽屏布局），旧界面仍画在 COL 宽的中间栏里。 */
 export let LW = 390;
@@ -61,7 +64,7 @@ export class App {
   fixedSeed: number | undefined = undefined;
   /** 田里的飞行特效（收获飞入仓库）。由农田界面绘制。 */
   flies: import('./gfx/farmscape').Fly[] = [];
-  barn: { x: number; y: number } | null = null; farmSB = 120; farmTop = 62;
+  barn: { x: number; y: number } | null = null; farmSB = 120; farmTop = 62; farmGX = 24;
   musicVol = 0.6; sfxVol = 0.8;
 
   constructor(plat: Platform) {
@@ -169,13 +172,20 @@ export class App {
   }
 
   /** 宽屏时，手机版界面画在中间一栏（逻辑宽度临时切回 COL） */
-  private inColumn(ui: Ui, rect: Rect, fn: (r: Rect) => void): void {
-    const ctx = this.plat.ctx, cx = Math.round(rect.x + (rect.w - COL) / 2), lw = LW;
+  private inColumn(ui: Ui, rect: Rect, fn: (r: Rect) => void, width = COL): void {
+    const ctx = this.plat.ctx, cx = Math.round(rect.x + (rect.w - width) / 2), lw = LW;
     ctx.save(); ctx.translate(cx, 0);
-    ctx.fillStyle = 'rgba(40,28,16,0.18)'; ctx.fillRect(-6, rect.y, COL + 12, rect.h);
-    ui.ox += cx; setLW(COL);
-    fn({ x: 0, y: rect.y, w: COL, h: rect.h });
+    ui.ox += cx; setLW(width);
+    fn({ x: 0, y: rect.y, w: width, h: rect.h });
     setLW(lw); ui.ox -= cx; ctx.restore();
+  }
+
+  private drawWideBackdrop(ctx: CanvasRenderingContext2D, rect: Rect, season: number): void {
+    const p = new Pen(ctx), env = { season, festive: this.spring, snow: season === 3 || this.spring }, px = this.scale * this.dpr;
+    ctx.save(); ctx.translate(rect.x, rect.y); ctx.beginPath(); ctx.rect(0, 0, rect.w, rect.h); ctx.clip();
+    blit(ctx, sprite(`widebg:${season}:${this.spring}:${Math.round(rect.w)}x${Math.round(rect.h)}`, rect.w, rect.h, 0, 0, px, (pp) => drawWideBg(pp, rect.w, rect.h, env)), 0, 0);
+    drawFarmLive(p, rect.w, 200, env, this.t);
+    ctx.restore();
   }
 
   frame(tMs: number): void {
@@ -218,9 +228,13 @@ export class App {
       const top = this.safeTop + 62 + (fest ? 26 : 0), bottom = this.wide ? this.LH : this.LH - this.safeBottom - 62;
       const x0 = this.wide ? RAIL : 0;
       const rect = { x: x0, y: top, w: LW - x0, h: bottom - top };
-      const scene = (fn: (r: Rect) => void): void => (this.wide && this.tab !== 'town' ? this.inColumn(ui, rect, fn) : fn(rect));
+      const scene = (fn: (r: Rect) => void): void => {
+        if (!(this.wide && this.tab !== 'town')) { fn(rect); return; }
+        this.drawWideBackdrop(ctx, rect, d.season);
+        this.inColumn(ui, rect, fn, Math.min(rect.w - 60, 680));
+      };
       switch (this.tab) {
-        case 'farm': scene((r) => drawFarm(this, ui, r)); break;
+        case 'farm': drawFarm(this, ui, rect); break;
         case 'town': drawTown(this, ui, rect); break;
         case 'people': scene((r) => drawPeople(this, ui, r)); break;
         case 'market': scene((r) => drawMarket(this, ui, r)); break;

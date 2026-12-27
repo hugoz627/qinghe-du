@@ -1,6 +1,8 @@
 import type { App } from '../app';
 import { LW } from '../app';
+import { Pen } from '../gfx/pen';
 import { C, type Ui } from '../ui';
+import { closeKnob, paperPanel, titleTag } from './widgets';
 
 export interface Popup {
   title: string;
@@ -13,22 +15,22 @@ export interface Popup {
 }
 
 export function drawPopup(app: App, ui: Ui, p: Popup, idx: number): void {
-  ui.rect(0, 0, LW, app.LH, 'rgba(30,22,14,0.55)');
-  const cw = 358, cx = (LW - cw) / 2;
-  const top = app.safeTop + 44;
+  const pen = new Pen(ui.ctx);
+  ui.rect(0, 0, LW, app.LH, 'rgba(24,16,10,0.58)');
+  const cw = app.wide ? 540 : 358, cx = (LW - cw) / 2;
+  const top = app.safeTop + 52;
   const maxH = app.LH - top - app.safeBottom - 20;
   const footerH = p.footerH ?? 0;
-  const ch = Math.min(maxH, (p.contentH ?? 200) + 56 + footerH + 12);
+  const ch = Math.min(maxH, (p.contentH ?? 200) + 60 + footerH + 12);
   const cy = Math.max(top, (app.LH - ch) / 2 - 8);
-  ui.rrect(cx, cy, cw, ch, 14, C.paper, C.ink2, 1.5);
-  ui.rrect(cx, cy, cw, 44, 14, C.paper2); ui.rect(cx, cy + 30, cw, 14, C.paper2);
-  ui.text(p.title, cx + 16, cy + 22, { size: 17, bold: true, base: 'middle', max: cw - 70 });
-  if (ui.button('popup:close' + idx, '×', cx + cw - 44, cy + 5, 36, 34, { fill: 'transparent', text: C.ink2, size: 24 })) app.closePopup();
+  paperPanel(pen, cx, cy, cw, ch, 18);
+  titleTag(pen, LW / 2, cy - 14, p.title, cw - 90);
+  if (closeKnob(ui, 'popup:close' + idx, cx + cw - 10, cy + 6)) app.closePopup();
   const close = () => app.closePopup();
-  const bx = cx + 14, by = cy + 52, bw = cw - 28, bh = ch - 60 - footerH;
+  const bx = cx + 18, by = cy + 34, bw = cw - 36, bh = ch - 44 - footerH;
   ui.scrollArea('popup' + idx + p.title, bx - 4, by, bw + 8, bh, (p.contentH ?? bh) + 4, () => {
     p.contentH = p.draw(ui, bx, by, bw, close);
-  });
+  }, '#f1e5c4');
   if (p.footer) p.footer(ui, bx, cy + ch - footerH - 8, bw, close);
 }
 

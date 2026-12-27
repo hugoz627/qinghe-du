@@ -6,7 +6,7 @@ import type { App } from '../app';
 import { LW, RAIL } from '../app';
 import { INK, Pen } from '../gfx/pen';
 import { pill, woodBar } from './widgets';
-import { drawIcon, drawTabIcon } from '../art';
+import { drawIcon, drawTabIcon } from '../gfx/icons';
 import { C, type Ui } from '../ui';
 
 export type TabId = 'farm' | 'town' | 'people' | 'market' | 'quest' | 'more';
@@ -69,7 +69,7 @@ export function drawTabs(app: App, ui: Ui, tabs: typeof TABS): void {
     const on = app.tab === t.id;
     const x = wide ? 0 : i * w, ty = wide ? y + 10 + i * (th + 6) : y;
     if (on) { p.rect(x + 5, ty + 4, w - 10, (wide ? th : 52) - 2, 12, p.vgrad(ty, th, '#fff2c8', '#f0cf84'), INK, 2.2); }
-    drawTabIcon(ui.ctx, t.id, x + w / 2, ty + 22, 26, on ? C.greenD : '#fbe9c8', on ? '#c9a040' : '#e0b878');
+    drawTabIcon(ui.ctx, t.id, x + w / 2, ty + 22, 28, on);
     p.text(t.name, x + w / 2, ty + 48, 12.5, on ? INK : '#fff2d6', on ? undefined : INK, on ? 0 : 3, 'center', 900);
     const dot = (t.id === 'quest' && (st.events.pending.length > 0 || st.chapterStage === 'finale' || !!(app.session && activityOpen(app))));
     if (dot) p.circle(x + w / 2 + 15, ty + 10, 5, '#e8402a', INK, 1.8);

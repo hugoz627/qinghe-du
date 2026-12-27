@@ -86,6 +86,17 @@ if (want('town')) {
   await page.evaluate(() => { const a = window.__qinghe.app; a.sel.tile = 2; }); await page.waitForTimeout(500); await shot(page, 'town-1280-sel');
   await ctx.close();
 }
+if (want('ui')) {
+  const { ctx, page } = await open({ width: 390, height: 844 }, 2);
+  await setup(page, { day: 30, tab: 'people' });
+  for (const t of ['people', 'market', 'quest', 'more']) { await page.evaluate((t) => { window.__qinghe.app.tab = t; }, t); await page.waitForTimeout(500); await shot(page, 'ui-' + t + '-390'); }
+  await page.evaluate(() => { window.__qinghe.app.tab = 'people'; }); await page.waitForTimeout(300); await click(page, 'res:tianbo'); await page.waitForTimeout(500); await shot(page, 'ui-popup-390');
+  await ctx.close();
+  const w = await open({ width: 1280, height: 800 }, 1);
+  await setup(w.page, { day: 30, tab: 'farm' }); await shot(w.page, 'farm-1280');
+  for (const t of ['people', 'market', 'quest', 'more']) { await w.page.evaluate((t) => { window.__qinghe.app.tab = t; }, t); await w.page.waitForTimeout(500); await shot(w.page, 'ui-' + t + '-1280'); }
+  await w.ctx.close();
+}
 if (want('seasons')) {
   const { ctx, page } = await open({ width: 390, height: 844 }, 2);
   await setup(page, { day: 30, tab: 'town' });
