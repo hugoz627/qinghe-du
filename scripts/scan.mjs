@@ -5,10 +5,10 @@ const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 <<
 const problems = [];
 
 // 1) 所有提交的作者/提交者邮箱必须是 noreply
-const idents = git('log', '--all', '--format=%an <%ae>%n%cn <%ce>').split('\n').filter(Boolean);
+const idents = git('log', 'HEAD', '--format=%an <%ae>%n%cn <%ce>').split('\n').filter(Boolean);
 for (const id of new Set(idents)) if (!/@users\.noreply\.github\.com>$/.test(id) && !/<noreply@github\.com>$/.test(id)) problems.push(`提交身份不是 noreply：${id}`);
 // 2) 提交信息里不得有 Co-authored-by 真实邮箱
-const msgs = git('log', '--all', '--format=%B');
+const msgs = git('log', 'HEAD', '--format=%B');
 for (const m of msgs.matchAll(/Co-authored-by:.*<([^>]+)>/gi)) if (!/noreply/.test(m[1])) problems.push(`Co-authored-by 含非 noreply 邮箱：${m[1]}`);
 
 const rules = [
