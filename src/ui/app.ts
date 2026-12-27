@@ -47,6 +47,8 @@ export class App {
   buildMode = false;
   /** 春节（雪夜灯笼）画面：节庆日自动开启，也可由测试钩子强制 */
   spring = false; springForce: boolean | null = null;
+  /** 当前节庆装扮（春节/清明/端午/中秋）；decorForce 供测试与截图强制指定。 */
+  decor: import('./gfx/festival').Decor | null = null; decorForce: import('./gfx/festival').Decor | null | undefined = undefined;
   scale = 1; offX = 0; offY = 0; LH = 800; cssW = 390; cssH = 800; dpr = 1;
   safeTop = 0; safeBottom = 0;
   t = 0;
@@ -211,7 +213,8 @@ export class App {
       ui.enabled = !modalOpen;
       const fest = currentFestival(this);
       this.festive = !!fest;
-      this.spring = this.springForce ?? !!(fest && fest.view.def.decor === 'spring');
+      this.decor = this.decorForce !== undefined ? this.decorForce : this.springForce ? 'spring' : fest ? fest.view.def.decor : null;
+      this.spring = this.decor === 'spring';
       const top = this.safeTop + 62 + (fest ? 26 : 0), bottom = this.wide ? this.LH : this.LH - this.safeBottom - 62;
       const x0 = this.wide ? RAIL : 0;
       const rect = { x: x0, y: top, w: LW - x0, h: bottom - top };

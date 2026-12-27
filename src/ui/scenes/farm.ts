@@ -16,6 +16,7 @@ import { CROP_BOX, cropStage, drawCropStatic } from '../gfx/crops';
 import { drawField, drawWild, FIELD } from '../gfx/field';
 import { drawCanal, drawFarmBg, drawFarmLive, drawFly, drop, glint } from '../gfx/farmscape';
 import { drawFigure } from '../gfx/people';
+import { bigMoon, fireworks, glow, kite, lanternString, mugwort, nightWash } from '../gfx/festival';
 import { INK, Pen } from '../gfx/pen';
 import { GOLD } from '../gfx/palette';
 import { C, type Rect, type Ui } from '../ui';
@@ -117,6 +118,14 @@ export function drawFarm(app: App, ui: Ui, r: Rect): void {
     c.restore();
     if (ripe) glint(pen, x + CELL - 12, y + 12, app.t, i);
     else if (!(pl.wet || isCanalWatered(st, i) || st.weather === 'rain' || st.weather === 'storm' || st.weather === 'snow')) { drop(pen, x + 11, y + 12 + Math.sin(app.t * 3 + i) * 1.2, 4.6, '#d8d0b8'); }
+  }
+  // 节庆装扮
+  if (app.decor) {
+    const d = app.decor, t = app.t, top = r.y, bot = gy + gh + 8, hb = r.y + SB - 10;
+    if (d === 'spring') { nightWash(pen, 0, top, LW, bot - top, 0.34); glow(pen, 58, hb - 16, 40, 0.4); glow(pen, LW - 64, hb - 16, 40, 0.4); lanternString(pen, 8, LW - 8, top + SB - 30, t, 9); fireworks(pen, 24, LW - 24, top + 4, top + SB - 20, t, 3); }
+    else if (d === 'zhongqiu') { nightWash(pen, 0, top, LW, bot - top, 0.2, '38,28,90'); bigMoon(pen, LW * 0.7, top + 34, 18); glow(pen, 58, hb - 16, 34, 0.3); lanternString(pen, 8, LW - 8, top + SB - 30, t, 7, true); }
+    else if (d === 'qingming') { pen.rect(0, top, LW, bot - top, 0, 'rgba(176,230,186,0.14)'); kite(pen, LW * 0.3, top + 34 + Math.sin(t) * 4, t, '#ef6a5a', LW * 0.3 - 20, top + SB); kite(pen, LW * 0.68, top + 28 + Math.sin(t + 1) * 4, t, '#4f9ad0', LW * 0.68 + 24, top + SB); }
+    else if (d === 'duanwu') { mugwort(pen, 78, hb); mugwort(pen, LW - 44, hb); mugwort(pen, gx - 4, gy + 20); }
   }
   // 选中框：金色圆角框，轻轻呼吸
   if (app.sel.plot >= 0) {

@@ -3,7 +3,9 @@ import { activeFestivals, todayYMD, type FestivalView } from '../../core/festiva
 import { lunarText, toLunar } from '../../core/lunar';
 import type { App } from '../app';
 import { LW } from '../app';
-import { drawFirework, drawLantern } from '../art';
+import { lantern } from '../gfx/buildings';
+import { mugwort } from '../gfx/festival';
+import { INK, Pen } from '../gfx/pen';
 import { type Rect, type Ui } from '../ui';
 
 export interface FestivalNow { id: string; active: boolean; view: FestivalView; label: string }
@@ -30,26 +32,21 @@ export function currentFestival(app: App): FestivalNow | null {
 }
 
 export function festivalDecor(app: App, ui: Ui, f: FestivalNow, r: Rect): void {
-  const c = ui.ctx, t = app.t;
+  const t = app.t, p = new Pen(ui.ctx);
   const decor = f.view.def.decor;
   const y0 = app.safeTop + 62, h = 26;
-  const bg = decor === 'spring' ? ['#b8342a', '#8a2420'] : decor === 'qingming' ? ['#6a9a58', '#4a7a3e'] : decor === 'duanwu' ? ['#4f8a4a', '#366a38'] : ['#c8963a', '#9a6e24'];
-  const g = c.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, bg[0]); g.addColorStop(1, bg[1]);
-  c.fillStyle = g; c.fillRect(0, y0, LW, h);
-  c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(0, y0, LW, 1);
-  // 两侧装饰
-  for (let i = 0; i < 3; i++) {
-    const lx = 14 + i * 26, rx = LW - 14 - i * 26;
-    if (decor === 'spring') { drawLantern(c, lx, y0 + 12, 13, t + i, '#e8553a'); drawLantern(c, rx, y0 + 12, 13, t + i + 1, '#e8553a'); }
-    else if (decor === 'duanwu') { c.fillStyle = '#9acb70'; c.beginPath(); c.ellipse(lx, y0 + 12, 3, 8, 0.1 * i, 0, 6.3); c.ellipse(rx, y0 + 12, 3, 8, -0.1 * i, 0, 6.3); c.fill(); }
-    else if (decor === 'zhongqiu') { c.fillStyle = '#fff2b0'; c.beginPath(); c.arc(lx, y0 + 13, 5, 0, 6.3); c.arc(rx, y0 + 13, 5, 0, 6.3); c.fill(); }
-    else { c.strokeStyle = '#bde0a0'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(lx, y0); c.quadraticCurveTo(lx + 3, y0 + 12, lx, y0 + 22); c.moveTo(rx, y0); c.quadraticCurveTo(rx - 3, y0 + 12, rx, y0 + 22); c.stroke(); }
+  const cols: Record<string, [string, string]> = { spring: ['#e8553a', '#a82c20'], qingming: ['#7ab560', '#4f8a40'], duanwu: ['#5aa04f', '#3a7a3a'], zhongqiu: ['#e0a43c', '#b0761c'] };
+  const [c1, c2] = cols[decor] ?? cols.spring;
+  // 布幡：红布 + 金边 + 下沿锯齿，两头挂灯
+  p.path(`M0 ${y0} H${LW} V${y0 + h - 6} ${Array.from({ length: Math.ceil(LW / 22) }, (_, i) => `L${LW - i * 22 - 11} ${y0 + h} L${LW - (i + 1) * 22} ${y0 + h - 6}`).join(' ')} Z`, p.vgrad(y0, h, c1, c2), INK, 2);
+  p.seg(0, y0 + 3, LW, y0 + 3, 'rgba(255,230,160,0.7)', 1.6);
+  for (const x of [16, 40, LW - 16, LW - 40]) {
+    if (decor === 'spring') lantern(p, x, y0 + 8, 0.62);
+    else if (decor === 'zhongqiu') p.circle(x, y0 + 13, 5, p.radial(x - 1, y0 + 12, 8, '#fff6c8', '#f2c85a'), INK, 1.4);
+    else if (decor === 'duanwu') mugwort(p, x, y0 + 22);
+    else { p.path(`M${x} ${y0} q${Math.sin(t + x) * 3} 12 0 22`, undefined, '#bde0a0', 1.8); }
   }
-  ui.text(f.label, LW / 2, y0 + h / 2, { size: 13, bold: true, color: '#fff', align: 'center', base: 'middle', max: LW - 150 });
+  p.text(f.label, LW / 2, y0 + h / 2 + 0.5, 13, '#fff6dc', INK, 3.4, 'center', 900);
   if (ui.hit('festival:banner', f.label, 70, y0, LW - 140, h)) { app.tab = 'quest'; app.sel.questTab = 1; app.sfx('tap'); }
-  // 除夕、元宵夜：天上有烟花
-  if (decor === 'spring' && f.view.stages.some((s) => (s.stage.id === 'nianyefan' || s.stage.id === 'yuanxiao') && s.status !== 'locked')) {
-    for (let i = 0; i < 3; i++) drawFirework(c, 60 + i * 130, r.y + 36 + (i % 2) * 20, t + i * 0.6, i + 3);
-  }
 }
 export { todayYMD };

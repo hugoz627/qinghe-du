@@ -54,7 +54,7 @@ async function setup(page, o) {
       else if (row === 3 && col < 2) { p.crop = 'su'; p.growth = 3; }
     });
     if (o.sel != null) app.sel.tile = o.sel;
-    app.tab = o.tab; app.buildMode = !!o.build; if (o.spring != null) app.springForce = o.spring;
+    app.tab = o.tab; app.buildMode = !!o.build; if (o.spring != null) app.springForce = o.spring; if (o.decor !== undefined) app.decorForce = o.decor;
     app.touch();
   }, o);
   await page.waitForTimeout(o.wait ?? 700);
@@ -86,9 +86,25 @@ if (want('town')) {
   await page.evaluate(() => { const a = window.__qinghe.app; a.sel.tile = 2; }); await page.waitForTimeout(500); await shot(page, 'town-1280-sel');
   await ctx.close();
 }
-if (want('spring')) {
+if (want('seasons')) {
   const { ctx, page } = await open({ width: 390, height: 844 }, 2);
-  await setup(page, { day: 90, tab: 'town', spring: true }); await shot(page, 'town-spring-390');
+  await setup(page, { day: 30, tab: 'town' });
+  for (const [name, day] of [['spring', 6], ['summer', 30], ['autumn', 54], ['winter', 78]]) {
+    await page.evaluate((d) => { const a = window.__qinghe.app; a.session.state.day = d; a.session.state.weather = 'sunny'; a.tab = 'town'; }, day);
+    await page.waitForTimeout(700); await shot(page, 'season-' + name + '-390');
+  }
   await ctx.close();
+}
+if (want('festival')) {
+  const { ctx, page } = await open({ width: 390, height: 844 }, 2);
+  await setup(page, { day: 90, tab: 'town' });
+  for (const d of ['spring', 'qingming', 'duanwu', 'zhongqiu']) {
+    await page.evaluate((d) => { const a = window.__qinghe.app; a.decorForce = d; a.tab = 'town'; }, d);
+    await page.waitForTimeout(900); await shot(page, 'fest-' + d + '-town');
+    if (d === 'spring' || d === 'zhongqiu') { await page.evaluate(() => { window.__qinghe.app.tab = 'farm'; }); await page.waitForTimeout(700); await shot(page, 'fest-' + d + '-farm'); }
+  }
+  await ctx.close();
+  const w = await open({ width: 1280, height: 800 }, 1);
+  await setup(w.page, { day: 90, tab: 'town', decor: 'spring' }); await shot(w.page, 'fest-spring-1280'); await w.ctx.close();
 }
 await browser.close();

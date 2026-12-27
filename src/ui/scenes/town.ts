@@ -18,6 +18,7 @@ import { GOLD, WOOD } from '../gfx/palette';
 import { FILLER_BOX, FILLER_KINDS, drawFiller } from '../gfx/fillers';
 import { gridX0, drawLockedFog, mainRoadPts, sampleRoad, drawTownBg, drawTownLive, MAP_H, MAP_W, PX, PY, SPRITE_SCALE, tileGeom, TOP } from '../gfx/townmap';
 import { flowers, grassTuft, tree, type Env } from '../gfx/landscape';
+import { bigMoon, dragonBoat, fireworks, glow, kite, lanternString, mooncakes, mugwort, nightWash } from '../gfx/festival';
 import { C, type Rect, type Ui } from '../ui';
 import { drawSidePanel } from './sidepanel';
 import { drawBuildButton, drawPlaque } from './widgets';
@@ -135,6 +136,7 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   for (const f of folks) items.push({ y: f.y, draw: () => drawFigure(p, f.id, f.x, f.y, FH, { pose: f.pose, t: app.t + f.x * 0.01, dir: f.dir, expr: 'calm', seed: f.x }) });
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.draw();
+  festivalLayer(app, p, { W, H: MAP_H, kk, blds, road, wellX, wellY, TOPY: TOP });
   // 未开放的行：云雾锁住
   if (rows < TOWN_ROWS) {
     const y0 = TOP + rows * PY - 6;
@@ -182,6 +184,33 @@ function plaza(p: Pen, x: number, y: number, rx: number, env: Env): void {
   p.oval(x, y + 1.6, rx - 3, rx * 0.26, tone(base, 0.08));
   for (let k = -2; k <= 2; k++) p.seg(x + k * rx * 0.34, y - 2, x + k * rx * 0.34 + 3, y + 5, 'rgba(110,80,50,0.28)', 1);
   p.seg(x - rx * 0.7, y + 1, x + rx * 0.7, y + 1, 'rgba(110,80,50,0.2)', 1);
+}
+/** 节庆装扮：春节雪夜（灯光、灯笼串、烟花）、清明（柳、风筝、薄绿雾）、端午（龙舟、艾草）、中秋（大月亮、圆灯笼、月饼）。 */
+function festivalLayer(app: App, p: Pen, o: { W: number; H: number; kk: number; blds: { cx: number; base: number; id: string }[]; road: [number, number][]; wellX: number; wellY: number; TOPY: number }): void {
+  const d = app.decor, t = app.t;
+  if (!d) return;
+  const { W, H, kk, blds, road } = o;
+  const rx = (y: number) => road[Math.max(0, road.findIndex((q) => q[1] >= y))][0];
+  if (d === 'spring') {
+    nightWash(p, 0, 0, W, H, 0.34);
+    for (const b of blds) { glow(p, b.cx, b.base - 14 * kk, 36 * kk, 0.38); glow(p, b.cx - 12 * kk, b.base - 22 * kk, 16 * kk, 0.3); }
+    for (const f of [1.0, 2.05, 3.2, 4.4]) { const y = TOP + PY * f, x = rx(y); lanternString(p, x - 62, x + 62, y - 6, t, 6); }
+    fireworks(p, 24, W - 24, 8, 240, t, 3);
+  } else if (d === 'qingming') {
+    p.rect(0, 0, W, H, 0, 'rgba(176,230,186,0.16)');
+    for (let i = 0; i < 16; i++) { const x = ((i * 53 + t * 14) % (W + 20)) - 10, y = (i * 41 + t * 22) % (H - 100) + 90; p.circle(x + Math.sin(t + i) * 6, y, 1.8, 'rgba(255,255,255,0.8)'); }
+    kite(p, W * 0.2, 60 + Math.sin(t) * 5, t, '#ef6a5a', W * 0.2 - 20, 150); kite(p, W * 0.55, 40 + Math.sin(t + 1) * 5, t, '#4f9ad0', W * 0.55 + 30, 140); kite(p, W * 0.82, 70 + Math.sin(t + 2) * 5, t, '#f2c14e', W * 0.82 + 10, 160);
+  } else if (d === 'duanwu') {
+    dragonBoat(p, ((t * 20) % (W + 220)) - 100, 86, t, 0.62);
+    for (const b of blds) mugwort(p, b.cx + 20 * kk, b.base - 1);
+    for (const [x, y] of [[o.wellX - 40, o.wellY - 6], [o.wellX + 40, o.wellY - 6]]) mugwort(p, x, y);
+  } else if (d === 'zhongqiu') {
+    nightWash(p, 0, 0, W, H, 0.2, '38,28,90');
+    bigMoon(p, W * 0.72, 40, 20);
+    for (const b of blds) glow(p, b.cx, b.base - 14 * kk, 30 * kk, 0.26);
+    for (const f of [1.2, 2.6, 3.9]) { const y = TOP + PY * f, x = rx(y); lanternString(p, x - 62, x + 62, y - 6, t, 5, true); }
+    mooncakes(p, o.wellX + 30, o.wellY + 14);
+  }
 }
 function drawLevelBadge(p: Pen, x: number, y: number, L: number): void {
   const col = L >= 5 ? ['#ffe08a', '#e8a838'] : L >= 3 ? ['#d8f0c8', '#78b860'] : ['#f6ecd0', '#c8b890'];
