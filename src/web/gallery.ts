@@ -1,9 +1,11 @@
 // 美术画廊：?gallery=buildings|people|crops 打开，用来逐项检查画风（开发用，不影响游戏）。
 import { drawBuildingAnim, drawBuildingStatic } from '../ui/gfx/buildings';
+import { setCanvasFactory } from '../ui/gfx/cache';
 import { Pen } from '../ui/gfx/pen';
 import { LOOKS, drawFigure, drawPortraitCard, type Expr, type Pose } from '../ui/gfx/people';
 
 export function runGallery(canvas: HTMLCanvasElement, kind: string, season: number, ids?: string[]): void {
+  setCanvasFactory((w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
   const ctx = canvas.getContext('2d')!;
   const dpr = 2;
   const W = kind === 'people' ? 1200 : 1200, H = 800;

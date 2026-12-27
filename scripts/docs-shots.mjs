@@ -5,7 +5,19 @@ import fs from 'node:fs';
 const [base = 'http://127.0.0.1:4180/', out = 'docs/screenshots'] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
-const shot = async (page, name) => { await page.screenshot({ path: `${out}/${name}.png` }); console.log('shot', name); };
+const checker = await (await browser.newContext()).newPage();
+/** 画面近乎单色（全黑/全白/没画出来）就报错：缩到 48×48 看颜色种类和标准差 */
+async function assertNotFlat(buf, name) {
+  const r = await checker.evaluate(async (b64) => {
+    const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+    const c = document.createElement('canvas'); c.width = 48; c.height = 48; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 48, 48);
+    const d = x.getImageData(0, 0, 48, 48).data; const seen = new Set(); let sum = 0, sq = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) { seen.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); const l = (d[i] + d[i + 1] + d[i + 2]) / 3; sum += l; sq += l * l; n++; }
+    const m = sum / n; return { colors: seen.size, std: Math.sqrt(Math.max(0, sq / n - m * m)) };
+  }, buf.toString('base64'));
+  if (r.colors < 24 || r.std < 12) throw new Error(`截图 ${name} 近乎单色（颜色 ${r.colors} 种，亮度标准差 ${r.std.toFixed(1)}），可能没画出来`);
+}
+const shot = async (page, name) => { const buf = await page.screenshot({ path: `${out}/${name}.png` }); await assertNotFlat(buf, name); console.log('shot', name); };
 async function open(w, h, dsf, q = '?seed=20240101') {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dsf, hasTouch: w < 900, isMobile: w < 900 });
   const page = await ctx.newPage(); page.on('pageerror', (e) => console.log('pageerror', e.message));
