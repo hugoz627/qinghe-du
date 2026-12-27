@@ -52,6 +52,8 @@ test('存档：刷新页面后可继续', async ({ page }) => {
 
 test('体验模式：始终有标记，满级、跳季节、章节全开，且不影响正式存档', async ({ page }) => {
   await click(page, 'title:new-formal'); await skipIntro(page);
+  const pause = () => page.evaluate(() => { (window as unknown as { __qinghe: { app: { paused: boolean } } }).__qinghe.app.paused = true; });
+  await pause();      // 日子只由测试推进：机器慢的时候真实时间流逝也不会让存档里的钱变动
   await click(page, 'tab:more'); await click(page, 'more:save');
   const formalCoin = (await state(page)).coin;
   await click(page, 'more:title');
@@ -74,7 +76,7 @@ test('体验模式：始终有标记，满级、跳季节、章节全开，且�
   await click(page, 'tab:more'); await click(page, 'more:save'); await click(page, 'more:title');
 
   // 回到正式局：数据没被体验局影响
-  await click(page, 'title:cont-formal');
+  await click(page, 'title:cont-formal'); await pause();
   st = await state(page);
   expect(st.mode).toBe('formal');
   expect(st.coin).toBe(formalCoin);

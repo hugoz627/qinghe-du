@@ -18,7 +18,7 @@ const out = join(root, 'art', 'scenery'), out2 = out;
 for (const d of ['building', 'prop', 'bg', 'ground']) mkdirSync(join(out, d), { recursive: true });
 const mfPath = join(out, 'manifest.json');
 const manifest = existsSync(mfPath) ? JSON.parse(readFileSync(mfPath, 'utf8')) : { version: 1 };
-manifest.buildings ??= {}; manifest.props ??= {}; manifest.bg ??= {}; manifest.ground ??= {};
+manifest.buildings ??= {}; manifest.props ??= {}; manifest.bg ??= {}; manifest.ground ??= {}; manifest.crops ??= {}; manifest.soil ??= {}; manifest.fest ??= {};
 const PNG = { palette: true, quality: 90, compressionLevel: 9, effort: 8 };
 /** 一座建筑最宽的那一档在设计单位里有多宽（代码画的 5 级建筑约 ±60） */
 const WIDEST = 120;
@@ -67,6 +67,46 @@ for (const f of readdirSync(srcDir).filter((x) => /\.(jpe?g|png)$/i.test(x))) {
       manifest.props[set][KINDS[i]] = { file: rel, w: +(p.w * k).toFixed(1), h: HEIGHT[KINDS[i]], foot: [0.5, 0.86] };
     }
     console.log(`树木 ${set}：${KINDS.length} 件`);
+  } else if (name.startsWith('crop-')) {
+    // 一张四个阶段（出苗、幼苗、长成、成熟）。各阶段用同一个缩放，保持相对大小；整体放进一格田（设计 56）里看得清
+    const ID = { qingcai: 'cai', radish: 'luo' }, key = name.slice(5), id = ID[key] ?? key;
+    const { rgba, W, H } = await cutoutScenery(file, 'prop', { lo: 30, hi: 58, minArea: 120 });
+    const cols = splitColumns(rgba, W, H, 4);
+    const parts = cols.map(([c0, c1]) => { const bb = bboxOf(rgba, W, H, c0, c1); return crop(rgba, W, { x0: Math.max(c0, bb.x0), x1: Math.min(c1 - 1, bb.x1), y0: bb.y0, y1: bb.y1 }); });
+    const k = Math.min(44 / Math.max(...parts.map((p) => p.h)), 52 / Math.max(...parts.map((p) => p.w)));
+    manifest.crops[id] = [];
+    for (let i = 0; i < 4; i++) {
+      const p = parts[i], rel = `crop/${id}-${i}.png`;
+      mkdirSync(join(out, 'crop'), { recursive: true });
+      await sharp(p.buf, { raw: { width: p.w, height: p.h, channels: 4 } }).resize(null, Math.min(p.h, 240), { kernel: 'lanczos3' }).png(PNG).toFile(join(out, rel));
+      manifest.crops[id].push({ file: rel, w: +(p.w * k).toFixed(1), h: +(p.h * k).toFixed(1), foot: [0.5, 0.96] });
+    }
+    console.log(`作物 ${id}：${parts.map((p) => `${p.w}×${p.h}`).join(' ')}  缩放 ${k.toFixed(3)}`);
+  } else if (name === 'farm-soil') {
+    // 干、湿、肥、荒：每块取中间 88%（避开毛边），缩成 128 的正方形，一张盖住一格田
+    const KS = ['dry', 'wet', 'fert', 'wild'];
+    const { rgba, W, H } = await cutoutScenery(file, 'prop', { lo: 16, hi: 40, minArea: 400 });
+    const cols = splitColumns(rgba, W, H, 4);
+    mkdirSync(join(out, 'soil'), { recursive: true });
+    for (let i = 0; i < 4; i++) {
+      const [c0, c1] = cols[i], bb = bboxOf(rgba, W, H, c0, c1), w = bb.x1 - bb.x0 + 1, h = bb.y1 - bb.y0 + 1, ix = Math.round(w * 0.07), iy = Math.round(h * 0.07);
+      const rel = `soil/${KS[i]}.jpg`;
+      await sharp(file).extract({ left: Math.max(c0, bb.x0) + ix, top: bb.y0 + iy, width: w - 2 * ix, height: h - 2 * iy }).resize(128, 128, { fit: 'fill' }).jpeg({ quality: 84, mozjpeg: true }).toFile(join(out, rel));
+      manifest.soil[KS[i]] = rel;
+    }
+    console.log('田块：干、湿、肥、荒');
+  } else if (name === 'fest-props') {
+    // 大灯笼、灯笼串、春联一对、鞭炮、窗花、艾草菖蒲束、燕子风筝、月饼（设计高、锚点按用途定）
+    const ITEMS = [['lantern', 26, [0.5, 0.02]], ['string', 44, [0.5, 0.02]], ['couplet', 40, [0.5, 0.02]], ['cracker', 30, [0.5, 0.02]], ['window', 18, [0.5, 0.5]], ['mugwort', 26, [0.5, 0.98]], ['kite', 34, [0.5, 0.5]], ['mooncake', 16, [0.5, 0.8]]];
+    const { rgba, W, H } = await cutoutScenery(file, 'prop', { lo: 14, hi: 40, minArea: 200 });
+    const cols = splitColumns(rgba, W, H, ITEMS.length);
+    mkdirSync(join(out, 'fest'), { recursive: true }); manifest.fest = {};
+    for (let i = 0; i < ITEMS.length; i++) {
+      const [nm, dh, foot] = ITEMS[i], [c0, c1] = cols[i], bb = bboxOf(rgba, W, H, c0, c1), p = crop(rgba, W, { x0: Math.max(c0, bb.x0), x1: Math.min(c1 - 1, bb.x1), y0: bb.y0, y1: bb.y1 }), rel = `fest/${nm}.png`, k = dh / p.h;
+      await sharp(p.buf, { raw: { width: p.w, height: p.h, channels: 4 } }).resize(null, Math.min(p.h, 280), { kernel: 'lanczos3' }).png(PNG).toFile(join(out, rel));
+      manifest.fest[nm] = { file: rel, w: +(p.w * k).toFixed(1), h: dh, foot };
+    }
+    console.log('节日小件：' + ITEMS.map((x) => x[0]).join(' '));
   } else if (name.startsWith('bg-')) {
     const key = name.slice(3), rel = `bg/${key}.jpg`;
     const meta = await sharp(file).metadata();

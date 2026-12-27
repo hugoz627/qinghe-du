@@ -2,7 +2,7 @@
 // 坐标：原点在建筑底边中点，向上为负 y，设计宽度约 ±60，高度 ≤ 122。
 import { INK, Pen, rgba, tau, tone } from './pen';
 import { bakePx, blit } from './cache';
-import { buildingArtSprite, hasBuildingArt } from './scenery';
+import { buildingArtSprite, drawFest, hasBuildingArt } from './scenery';
 import { CLOTH, GOLD, RED, SEASON, STONE, THATCH, TILE, WALL, WOOD } from './palette';
 
 export interface BOpts { L: number; season: number; festive: boolean }
@@ -103,6 +103,7 @@ export function door(p: Pen, x: number, y0: number, w: number, h: number, curtai
   if (curtain) { p.rect(x - w / 2 - 1, y0 - h + 2, w + 2, h * 0.5, 2, curtain, INK, 2); p.seg(x - w / 2 + 2, y0 - h + 8, x + w / 2 - 2, y0 - h + 8, 'rgba(255,255,255,0.5)', 1.2); }
 }
 export function lantern(p: Pen, x: number, y: number, s = 1, col: string = RED.mid): void {
+  if (col === RED.mid && drawFest(p, 'lantern', x, y - 8 * s, s * 0.84)) return;     // 手绘灯笼优先
   p.seg(x, y - 8 * s, x, y - 3 * s, INK, 1.5);
   p.oval(x, y + 3 * s, 4.6 * s, 5.6 * s, p.radial(x, y + 2 * s, 7 * s, '#ffe9a0', col, RED.lo), INK, 1.8);
   p.seg(x - 2.6 * s, y - 2 * s, x + 2.6 * s, y - 2 * s, GOLD.mid, 1.6);

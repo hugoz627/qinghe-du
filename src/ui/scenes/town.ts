@@ -11,7 +11,7 @@ import { dateOf } from '../../core/calendar';
 import type { GameState } from '../../core/types';
 import type { App } from '../app';
 import { setLW } from '../app';
-import { blit, sprite } from '../gfx/cache';
+import { bakePx, blit, sprite } from '../gfx/cache';
 import { drawBuildingAnim, drawBuildingStatic, SPRITE_BOX } from '../gfx/buildings';
 import { buildingDoor, buildingTier, hasBuildingArt } from '../gfx/scenery';
 import { drawFigure, drawPortrait, setFigurePx, type Pose } from '../gfx/people';
@@ -243,12 +243,22 @@ function drawBubble(p: Pen, x: number, y: number, text: string): void {
   p.text(text, x, by + h / 2 + 0.6, 10.5, INK, undefined, 0, 'center', 900);
 }
 function drawLevelBadge(p: Pen, x: number, y: number, L: number): void {
+  // 等级小圆牌：缓存成精灵图（每帧画十几枚时，比现画省很多）
+  const spr = sprite(`badge:${L}`, 20, 20, 10, 10, bakePx(), (pp) => drawLevelBadge0(pp, 10, 10, L));
+  blit(p.c, spr, x, y, 1);
+}
+function drawLevelBadge0(p: Pen, x: number, y: number, L: number): void {
   const col = L >= 5 ? ['#ffe08a', '#e8a838'] : L >= 3 ? ['#d8f0c8', '#78b860'] : ['#f6ecd0', '#c8b890'];
   p.circle(x, y, 7, p.vgrad(y - 7, 14, col[0], col[1]), INK, 2);
   p.text(String(L), x, y + 0.6, 9.5, INK, undefined, 0, 'center', 900);
 }
 function drawNeedHand(p: Pen, x: number, y: number, t: number): void {
   const bob = Math.sin(t * 4) * 1.6;
+  const spr = sprite('needhand', 26, 30, 13, 18, bakePx(), (pp) => drawNeedHand0(pp, 13, 18, 0));
+  blit(p.c, spr, x, y + bob, 1);
+}
+function drawNeedHand0(p: Pen, x: number, y: number, t: number): void {
+  const bob = 0; void t;
   p.circle(x, y + bob, 8, p.vgrad(y - 8 + bob, 16, '#ffb070', '#e8683a'), INK, 2.2);
   p.circle(x, y - 2.4 + bob, 2.6, '#fff4dc', INK, 1.2); p.path(`M${x - 4.6} ${y + 5 + bob} Q${x} ${y - 2.5 + bob} ${x + 4.6} ${y + 5 + bob}`, '#fff4dc', INK, 1.2);
   p.circle(x + 6.6, y - 7 + bob, 3.4, '#e8402a', INK, 1.4); p.text('!', x + 6.6, y - 6.6 + bob, 6, '#fff', undefined, 0, 'center', 900);

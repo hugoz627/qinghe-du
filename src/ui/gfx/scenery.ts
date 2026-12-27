@@ -38,8 +38,7 @@ function grade(c: CanvasRenderingContext2D, w: number, h: number, ox: number, oy
     const g = c.createLinearGradient(0, y0, 0, y0 + h * 0.44);                         // 屋顶、树冠上的雪：只盖上沿，瓦垄和轮廓还看得见
     g.addColorStop(0, 'rgba(255,255,255,0.78)'); g.addColorStop(0.5, 'rgba(250,252,255,0.36)'); g.addColorStop(1, 'rgba(250,252,255,0)');
     c.fillStyle = g; c.fillRect(x0, y0, w, h * 0.44);
-    const r = rng(seed * 31 + 7);                                                      // 雪团：让雪线不那么平
-    for (let i = 0; i < 18; i++) { const x = x0 + r() * w, y = y0 + h * (0.1 + r() * 0.34), rr = 2.5 + r() * 4.5; c.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.3})`; c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.fill(); }
+    void seed;
     const g2 = c.createLinearGradient(0, y0 + h * 0.84, 0, y0 + h);                    // 脚下的土地盖上雪
     g2.addColorStop(0, 'rgba(244,249,255,0)'); g2.addColorStop(1, 'rgba(244,249,255,0.6)');
     c.fillStyle = g2; c.fillRect(x0, y0 + h * 0.84, w, h * 0.16);
@@ -75,15 +74,20 @@ export function buildingArtSprite(id: string, L: number, env: EnvLike, px: numbe
 /** 春节装饰：门两侧春联、门楣横批、屋角一对灯笼 */
 function festiveTrim(p: Pen, t: TierArt, ox: number, oy: number): void {
   const [dx, db, dh] = t.door, x = t.w * dx - ox, yb = t.h * db - oy, hh = Math.max(14, t.h * dh), dw = Math.max(5, t.w * 0.055);
-  if (t.couplets) for (const sx of [-1, 1]) {
-    const cx = x + sx * (dw + 3.4), top = yb - hh * 0.98;
-    p.rect(cx - 2.4, top, 4.8, hh * 0.86, 0.8, '#d8402c', INK, 0.9);
-    for (let k = 0; k < 3; k++) p.seg(cx, top + 4 + k * hh * 0.22, cx, top + 6.4 + k * hh * 0.22, '#ffd27a', 1.3);
+  if (t.couplets) {
+    // 春联：纸条用手绘的红纸（拉伸到门两侧），再加金色的字痕；门楣贴横批；门边挂一串鞭炮
+    for (const sx of [-1, 1]) {
+      const cx = x + sx * (dw + 3.4), top = yb - hh * 0.98;
+      if (!drawFestBox(p, 'couplet', cx, top, 9.6, hh * 0.86)) p.rect(cx - 2.4, top, 4.8, hh * 0.86, 0.8, '#d8402c', INK, 0.9);
+      for (let k = 0; k < 3; k++) p.seg(cx, top + 5 + k * hh * 0.22, cx, top + 7.4 + k * hh * 0.22, '#ffd27a', 1.3);
+    }
+    p.rect(x - dw - 1, yb - hh - 5.6, dw * 2 + 2, 4.6, 0.8, '#d8402c', INK, 0.9); p.circle(x, yb - hh - 3.3, 1.2, '#ffd27a');
+    drawFest(p, 'cracker', x + dw + 15, yb - hh * 0.96, 0.62);
   }
-  if (t.couplets) { p.rect(x - dw - 1, yb - hh - 5.6, dw * 2 + 2, 4.6, 0.8, '#d8402c', INK, 0.9); p.circle(x, yb - hh - 3.3, 1.2, '#ffd27a'); }
   for (const lx of [-ox + t.w * 0.14, -ox + t.w * 0.86]) lanternDot(p, lx, -oy + t.h * 0.5);
 }
 function lanternDot(p: Pen, x: number, y: number): void {
+  if (drawFest(p, 'lantern', x, y - 8, 0.85)) return;
   p.seg(x, y - 7, x, y - 3, INK, 1.1);
   p.oval(x, y + 2.6, 4.2, 5.2, p.radial(x, y + 1.8, 7, '#ffe9a0', '#e8553a', RED.lo), INK, 1.2);
   p.seg(x - 2.4, y - 1.6, x + 2.4, y - 1.6, '#f2b84a', 1.2); p.seg(x - 2.4, y + 7, x + 2.4, y + 7, '#f2b84a', 1.2);
@@ -155,6 +159,21 @@ export function cropSprite(id: string, stage: number, px: number): Sprite | null
   }, false);
 }
 export function hasCropArt(id: string): boolean { const a = man.crops[id]?.[0]; return !!a && store.isLoaded(a.file); }
+/** 画一件节日小件：(x,y) 是它的锚点，s 是缩放（1 = 设计尺寸），rot 旋转，flip 水平翻转。画了返回 true。 */
+export function drawFest(p: Pen, name: string, x: number, y: number, s = 1, rot = 0, flip = false): boolean {
+  const spr = festSprite(name, bakePx() * s);
+  if (!spr) return false;
+  const c = p.c; c.save(); c.translate(x, y); if (rot) c.rotate(rot); if (flip) c.scale(-1, 1);
+  blit(c, spr, 0, 0, s); c.restore();
+  return true;
+}
+/** 把节日小件拉伸进一个方框（顶边居中对齐于 (x,yTop)）：春联这类纯色纸条拉长一点没关系 */
+export function drawFestBox(p: Pen, name: string, x: number, yTop: number, w: number, h: number): boolean {
+  const a = man.fest[name], spr = festSprite(name, bakePx());
+  if (!a || !spr) return false;
+  const c = p.c; c.save(); c.translate(x, yTop); c.scale(w / a.w, h / a.h); blit(c, spr, 0, 0, 1); c.restore();
+  return true;
+}
 /** 田块图（一张盖住一格田） */
 export function soilImage(kind: 'dry' | 'wet' | 'fert' | 'wild'): Img | null { return store.get(man.soil[kind]); }
 export function festSprite(name: string, px: number): Sprite | null {

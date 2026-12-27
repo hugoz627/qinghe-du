@@ -7,7 +7,7 @@ import { join, extname } from 'node:path';
 import { build } from 'esbuild';
 
 /** 各用途的最大边长（逻辑上最大显示约 260 高 × 3 倍屏，再留余量） */
-export const MAX_SIZE = { full: [900, 1200], bust: [480, 480], map: [220, 260], bld: [420, 420], prop: [320, 380], bg: [720, 1280], tex: [256, 256] };
+export const MAX_SIZE = { full: [900, 1200], bust: [480, 480], map: [220, 260], bld: [420, 420], prop: [320, 380], bg: [720, 1280], tex: [256, 256], crop: [256, 256], soil: [160, 160], fest: [256, 300] };
 const KINDS = {
   people: { entry: 'src/ui/gfx/artManifest.ts', norm: 'normalizeManifest', roles: 'manifestRoles' },
   scenery: { entry: 'src/ui/gfx/sceneryManifest.ts', norm: 'normalizeScenery', roles: 'sceneryRoles' },

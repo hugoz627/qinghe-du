@@ -22,7 +22,7 @@ import { currentFestival, festivalDecor } from './scenes/festivalHook';
 import { BGM_FOR_SEASON } from './audioMap';
 import { dateOf } from '../core/calendar';
 import { drawBackdrop, skyGradient, weatherFx } from './gfx/ambient';
-import { blit, sprite } from './gfx/cache';
+import { blit, setScreenPx, sprite } from './gfx/cache';
 import { drawFarmLive, drawWideBg } from './gfx/farmscape';
 import { Pen } from './gfx/pen';
 import { FolkSim } from './scenes/folk';
@@ -218,7 +218,7 @@ export class App {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     } else { ctx.fillStyle = '#2b2620'; ctx.fillRect(0, 0, this.cssW * this.dpr, this.cssH * this.dpr); }
     const k = this.scale * this.dpr;
-    setFigurePx(k);
+    setFigurePx(k); setScreenPx(k);
     ctx.setTransform(k, 0, 0, k, this.offX * this.dpr, this.offY * this.dpr);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, LW, this.LH); ctx.clip();

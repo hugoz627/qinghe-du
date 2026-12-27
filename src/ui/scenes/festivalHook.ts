@@ -4,6 +4,7 @@ import { lunarText, toLunar } from '../../core/lunar';
 import type { App } from '../app';
 import { LW } from '../app';
 import { lantern } from '../gfx/buildings';
+import { drawFest } from '../gfx/scenery';
 import { mugwort } from '../gfx/festival';
 import { INK, Pen } from '../gfx/pen';
 import { type Rect, type Ui } from '../ui';
@@ -41,7 +42,7 @@ export function festivalDecor(app: App, ui: Ui, f: FestivalNow, r: Rect): void {
   p.path(`M0 ${y0} H${LW} V${y0 + h - 6} ${Array.from({ length: Math.ceil(LW / 22) }, (_, i) => `L${LW - i * 22 - 11} ${y0 + h} L${LW - (i + 1) * 22} ${y0 + h - 6}`).join(' ')} Z`, p.vgrad(y0, h, c1, c2), INK, 2);
   p.seg(0, y0 + 3, LW, y0 + 3, 'rgba(255,230,160,0.7)', 1.6);
   for (const x of [16, 40, LW - 16, LW - 40]) {
-    if (decor === 'spring') lantern(p, x, y0 + 8, 0.62);
+    if (decor === 'spring') { if (!drawFest(p, 'window', x, y0 + 13, 0.7)) lantern(p, x, y0 + 8, 0.62); }
     else if (decor === 'zhongqiu') p.circle(x, y0 + 13, 5, p.radial(x - 1, y0 + 12, 8, '#fff6c8', '#f2c85a'), INK, 1.4);
     else if (decor === 'duanwu') mugwort(p, x, y0 + 22);
     else { p.path(`M${x} ${y0} q${Math.sin(t + x) * 3} 12 0 22`, undefined, '#bde0a0', 1.8); }

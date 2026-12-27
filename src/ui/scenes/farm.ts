@@ -115,12 +115,13 @@ export function drawFarm(app: App, ui: Ui, r: Rect): void {
     const ripe = isRipe(pl), stage = cropStage(Math.min(1, pl.growth / cd.days), ripe);
     const spots = SPOTS[SPOT_COUNT[pl.crop!] ?? 3];
     const wind = Math.sin(app.t * 1.5 + x * 0.04 + y * 0.02) * 0.035 + Math.sin(app.t * 0.7 + x * 0.01) * 0.02;
-    const art = cropSprite(pl.crop!, stage, px);      // 手绘作物：一格一整丛
+    const art = cropSprite(pl.crop!, stage, px * 1.18);      // 手绘作物：一格一整丛
     const spr = art ?? sprite(`crop:${pl.crop}:${stage}:${d.season}`, CROP_BOX.w, CROP_BOX.h, CROP_BOX.ox, CROP_BOX.oy, px * 0.72, (pp) => drawCropStatic(pp, pl.crop!, stage));
     const bob = ripe ? Math.abs(Math.sin(app.t * 2.4 + i)) * -1.2 : 0;
+    if (ripe) { const k2 = 0.5 + 0.5 * Math.sin(app.t * 3 + i); pen.oval(x + CELL / 2, y + CELL - 9, 21, 7, `rgba(255,224,110,${0.34 + 0.2 * k2})`); pen.oval(x + CELL / 2, y + CELL - 9, 13, 4, `rgba(255,244,190,${0.4 + 0.2 * k2})`); }   // 熟了：脚下一圈金光，哪怕图上看不太出区别（比如茶）
     c.save(); c.beginPath(); c.rect(x + 2, y + 1, CELL - 4, CELL - 2); c.clip();    // 作物只长在自己的格子里
-    for (const [dx, dy, sc] of art ? [[0, 17, 1]] as [number, number, number][] : spots) {
-      const bx = x + CELL / 2 + dx, by = y + CELL / 2 + dy + 17 + bob;
+    for (const [dx, dy, sc] of art ? [[0, 0, 1.18]] as [number, number, number][] : spots) {
+      const bx = x + CELL / 2 + dx, by = art ? y + CELL - 4 + bob : y + CELL / 2 + dy + 17 + bob;       // 手绘作物：根部落在格子下沿内侧，放大一点好看清
       c.save(); c.translate(bx, by); c.rotate(wind * (stage + 1) * 0.7); c.translate(-bx, -by);
       blit(c, spr, bx, by, sc);
       c.restore();

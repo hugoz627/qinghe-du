@@ -55,6 +55,8 @@ export async function cutoutScenery(file, mode, { lo = 10, hi = 34, band = 4, mi
     for (let h = 0; h < q.length; h++) { const i = q[h]; if (dd[i] >= band) continue; const x = i % W, y = (i / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const j = ny * W + nx; if (dd[j] < 0) { dd[j] = dd[i] + 1; q.push(j); } } }
     for (let i = 0; i < N; i++) alpha[i] = mask[i] ? 0 : dd[i] >= 0 ? Math.min(1, ss(lo, hi, d[i]) + (dd[i] > 2 ? 0.0 : 0)) : 1;
   }
+  // 图边 10px 内一律不要（纸边的暗角、扫描边会被误当成前景）
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < 10 || y < 10 || x >= W - 10 || y >= H - 10) alpha[y * W + x] = 0;
   // 孤立碎点
   const lab = new Int32Array(N); let nl = 0;
   for (let s = 0; s < N; s++) {
@@ -63,6 +65,13 @@ export async function cutoutScenery(file, mode, { lo = 10, hi = 34, band = 4, mi
     let bx0 = W, bx1 = 0, by0 = H, by1 = 0; for (const i of comp) { const x = i % W, y = (i / W) | 0; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
     const thin = Math.min(bx1 - bx0, by1 - by0) < 5 && comp.length < 900;   // 细长的碎线（纸纹、邻格的残边）
     if (comp.length < minArea || thin) for (const i of comp) alpha[i] = 0;
+  }
+  // 半透明的零星碎点（纸纹被柔性抠出来的一点点 alpha）：连通块太小的一律去掉，免得撑大外框
+  const lab2 = new Int32Array(N); let n2 = 0;
+  for (let s0 = 0; s0 < N; s0++) {
+    if (alpha[s0] <= 0.06 || lab2[s0]) continue; n2++; const comp = [s0]; lab2[s0] = n2; let h = 0;
+    while (h < comp.length) { const i = comp[h++], x = i % W, y = (i / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const j = ny * W + nx; if (alpha[j] > 0.06 && !lab2[j]) { lab2[j] = n2; comp.push(j); } } }
+    if (comp.length < Math.max(minArea, 80)) for (const i of comp) alpha[i] = 0;
   }
   const rgba = Buffer.alloc(N * 4);
   for (let i = 0; i < N; i++) {
