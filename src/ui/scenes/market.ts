@@ -5,6 +5,13 @@ import { goodsCount, storageCap } from '../../core/state';
 import type { App } from '../app';
 import { LW } from '../app';
 import { C, type Rect, type Ui } from '../ui';
+import { goodIcon } from '../gfx/icons';
+import { blit, sprite } from '../gfx/cache';
+import { CROP_BOX, drawCropStatic } from '../gfx/crops';
+
+function icon(app: App, ui: Ui, id: string, x: number, y: number, s = 34): void {
+  goodIcon(ui.ctx, id, x, y, s, () => blit(ui.ctx, sprite(`crop:${id}:3:0`, CROP_BOX.w, CROP_BOX.h, CROP_BOX.ox, CROP_BOX.oy, app.scale * app.dpr * 0.5, (pp) => drawCropStatic(pp, id, 3)), x + s / 2, y + s - 2, s / 64 * 1.15));
+}
 
 const TABS = ['出售', '订单', '行商', '买入'];
 
@@ -30,11 +37,12 @@ export function drawMarket(app: App, ui: Ui, r: Rect): void {
         const n = st.items[id] ?? 0;
         const p = sellPrice(st, id);
         const base = GOOD_BY_ID[id].price;
-        ui.text(goodName(id), 18, y + 4, { size: 16, bold: true });
-        ui.text(`存 ${n}`, 18, y + 28, { size: 12, color: C.ink2 });
+        icon(app, ui, id, 16, y + 4);
+        ui.text(goodName(id), 56, y + 4, { size: 16, bold: true });
+        ui.text(`存 ${n}`, 56, y + 28, { size: 12, color: C.ink2 });
         const rel = p / base;
-        ui.text(`${p} 文`, 100, y + 4, { size: 15, bold: true, color: rel >= 1.05 ? C.greenD : rel < 0.9 ? C.red : C.ink });
-        ui.text(rel >= 1.05 ? '行情好' : rel < 0.9 ? '行情低' : '平价', 100, y + 28, { size: 11, color: C.ink3 });
+        ui.text(`${p} 文`, 112, y + 4, { size: 15, bold: true, color: rel >= 1.05 ? C.greenD : rel < 0.9 ? C.red : C.ink });
+        ui.text(rel >= 1.05 ? '行情好' : rel < 0.9 ? '行情低' : '平价', 112, y + 28, { size: 11, color: C.ink3 });
         const bx = LW - 8 - 14 - 3 * 58 - 8;
         if (ui.button('sell1:' + id, '卖1', bx, y + 6, 54, 34, { fill: C.gold, size: 13 })) { sellItem(st, id, 1); app.sfx('coin'); app.touch(); }
         if (ui.button('sell10:' + id, '卖10', bx + 58, y + 6, 54, 34, { fill: C.gold, size: 13, disabled: n < 2 })) { sellItem(st, id, 10); app.sfx('coin'); app.touch(); }

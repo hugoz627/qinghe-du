@@ -26,6 +26,8 @@ function fakeCtx(): CanvasRenderingContext2D {
     get(t, k: string) {
       if (k in t) return t[k];
       if (k in state) return state[k];
+      // 微信 Canvas 2D 里不一定有的接口：调用即报错，逼着代码用自己的实现
+      if (k === 'ellipse' || k === 'roundRect' || k === 'resetTransform' || k === 'createConicGradient' || k === 'filter') return undefined;
       if (k === '__calls') return calls;
       return (..._a: unknown[]) => { calls.total++; if (k === 'fillText') calls.fillText++; };
     },
@@ -101,6 +103,28 @@ describe('微信小游戏冒烟（模拟 wx）', () => {
     const hud = q.buttons().find((b) => b.id === 'hud:pause')!;
     expect(hud.cy).toBeGreaterThan(80);
     for (const tab of ['tab:town', 'tab:people', 'tab:market', 'tab:quest', 'tab:more', 'tab:farm']) tap(tab);
+    // 全面扫一遍：14 种建筑 × 各等级、四季 × 春节/清明/端午/中秋、各页；再换成宽屏扫一遍
+    {
+      const app = (e.g.__qinghe as unknown as { app: any }).app, st = app.session.state;
+      const ids = ['house', 'granary', 'canal', 'shed', 'weir', 'market', 'dock', 'mill', 'brewery', 'loom', 'teahouse', 'apothecary', 'school', 'temple'];
+      const keep = { chapter: st.chapter, stage: st.chapterStage };
+      st.chapter = 4; st.chapterStage = 'play'; st.events.pending.length = 0; app.story = null;
+      const sweep = () => {
+        ids.forEach((id, i) => { st.buildings[i] = { id, level: (i % 5) + 1, recipe: 0, progress: 0 }; });
+        for (const season of [0, 1, 2, 3]) for (const decor of [null, 'spring', 'qingming', 'duanwu', 'zhongqiu']) {
+          st.day = season * 24 + 6; app.decorForce = decor;
+          for (const tab of ['town', 'farm', 'people', 'market', 'quest', 'more']) { app.tab = tab; tick(1); }
+        }
+        app.decorForce = undefined; app.tab = 'farm';
+      };
+      sweep();
+      (e.sandbox.wx as { getWindowInfo: () => unknown }).getWindowInfo = () => ({ windowWidth: 1280, windowHeight: 800, pixelRatio: 1, safeArea: { top: 0, bottom: 800, left: 0, right: 1280, height: 800 } });
+      app.resize(); expect(app.wide).toBe(true);
+      sweep();
+      (e.sandbox.wx as { getWindowInfo: () => unknown }).getWindowInfo = () => ({ windowWidth: 390, windowHeight: 844, pixelRatio: 3, safeArea: { top: 47, bottom: 810, left: 0, right: 390, height: 763 } });
+      app.resize(); st.day = 0; for (const b of ids.keys()) st.buildings[b] = null;
+      st.chapter = keep.chapter; st.chapterStage = keep.stage; st.events.pending.length = 0; app.story = null; app.popups = []; tick(2);
+    }
     tap('tab:quest'); tap('qtab:1'); tap('qtab:2'); tap('qtab:0');
     tap('tab:more'); tap('more:save');
     const saved = [...e.storage.entries()].find(([k]) => k === 'qinghe:save:formal');

@@ -53,3 +53,21 @@ export function drawTabIcon(c: Ctx, id: string, cx: number, cy: number, s: numbe
     }
   });
 }
+
+/** 货物图标：作物用成熟的样子，加工品各画一个。 */
+export function goodIcon(c: Ctx, id: string, x: number, y: number, s: number, cropSprite?: () => void): void {
+  const p = new Pen(c), k = s / 20;
+  if (cropSprite && ['su', 'cai', 'dou', 'dao', 'mai', 'luo', 'gua', 'ma', 'cha', 'ai'].includes(id)) { cropSprite(); return; }
+  p.at(x, y, k, () => {
+    switch (id) {
+      case 'flour': p.path('M4 18 Q1 9 6 5 L14 5 Q19 9 16 18 Z', p.vgrad(5, 13, '#fffaf0', '#dccb9c'), INK, 1.8); p.seg(6, 6, 14, 6, '#b0905a', 1.8); p.text('面', 10, 12.4, 6.6, '#8a6a3a', undefined, 0, 'center', 900); break;
+      case 'wine': p.path('M5 18 Q1 10 6 6 L14 6 Q19 10 15 18 Z', p.hgrad(1, 18, '#d9a068', '#b97a44', '#8a5230'), INK, 1.8); p.rect(5.6, 2.4, 8.8, 4.4, 1.6, RED.mid, INK, 1.5); break;
+      case 'cloth': p.rect(3, 5, 14, 11, 2, p.vgrad(5, 11, '#7aa0d0', '#46688a'), INK, 1.8); p.oval(3, 10.5, 2.4, 5.5, '#f0e4c8', INK, 1.5); p.seg(7, 8, 15, 8, 'rgba(255,255,255,0.5)', 1.2); break;
+      case 'teacake': p.oval(10, 11, 8, 6.4, p.vgrad(5, 12, '#a8905a', '#6e5a30'), INK, 1.8); p.oval(10, 10, 5.4, 4, undefined, 'rgba(230,210,150,0.8)', 1.2); p.circle(10, 10, 1.2, '#d8c288'); break;
+      case 'herb': p.rect(4, 6, 12, 11, 2, p.vgrad(6, 11, '#fff6dc', '#d9c690'), INK, 1.8); p.seg(4, 11, 16, 11, '#c8402e', 1.6); p.path('M10 6 q-4 -4 -6 -3 M10 6 q4 -4 6 -3', undefined, '#4f9f45', 1.8); break;
+      case 'fert': drawIcon(c, 'fert', x, y, s); break;
+      case 'wood': case 'stone': drawIcon(c, id, x, y, s); break;
+      default: p.circle(10, 10, 6, p.vgrad(4, 12, '#f6e6b0', '#d8b860'), INK, 1.8);
+    }
+  });
+}
