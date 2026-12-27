@@ -66,7 +66,7 @@ export function drawSidePanel(app: App, ui: Ui, r: Rect): void {
       if (yy + chH > py + ph - 6) return;
       const rs = st.residents[q.id];
       p.rect(x, yy, cw, chH, 12, p.vgrad(yy, chH, '#fff8e4', '#eadcb4'), INK, 2);
-      drawPortraitCard(p, q.id, x + 8, yy + 11, 56, 'calm', app.t);
+      drawPortraitCard(p, q.id, x + 8, yy + 11, 56, undefined, app.t);
       p.text(q.name, x + 74, yy + 24, 15, INK, undefined, 0, 'left', 900);
       p.text(rs.post ? postName(rs.post) : '歇着', x + 74, yy + 46, 12, rs.post ? C.greenD : C.ink3, undefined, 0, 'left', 700);
       p.text(`${q.title} · ${rs.level} 级`, x + 74, yy + 62, 10.5, C.ink3, undefined, 0, 'left', 600);
@@ -78,7 +78,7 @@ export function drawSidePanel(app: App, ui: Ui, r: Rect): void {
   const n = folks.length, gap = 4, cw = (iw - (n - 1) * gap) / n;
   folks.forEach((q, k) => {
     const x = ix + k * (cw + gap), yy = y + 8;
-    drawPortraitCard(p, q.id, x, yy, cw, 'calm', app.t);
+    drawPortraitCard(p, q.id, x, yy, cw, undefined, app.t);
     p.text(q.name.length > 3 ? q.name.slice(0, 3) : q.name, x + cw / 2, yy + cw + 12, 11, INK, undefined, 0, 'center', 900);
     const rs = st.residents[q.id];
     p.text(rs.post ? postName(rs.post) : '歇着', x + cw / 2, yy + cw + 26, 9.5, rs.post ? C.greenD : C.ink3, undefined, 0, 'center', 700);

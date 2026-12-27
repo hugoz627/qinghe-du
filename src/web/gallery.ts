@@ -29,7 +29,7 @@ export function runGallery(canvas: HTMLCanvasElement, kind: string, season: numb
       const p = new Pen(ctx);
       const ids = Object.keys(LOOKS);
       const poses: Pose[] = ['idle', 'walk', 'work', 'rest'];
-      const ex: Expr[] = ['calm', 'smile', 'stern', 'sad', 'calm', 'smile', 'calm'];
+      const ex: Expr[] = ['kind', 'sly', 'stern', 'calm', 'bright', 'smile', 'sad'];
       ids.forEach((id, i) => {
         const x = 22 + i * 168;
         drawPortraitCard(p, id, x, 40, 136, ex[i], t);

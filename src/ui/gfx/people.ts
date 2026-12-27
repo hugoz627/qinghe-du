@@ -5,7 +5,9 @@ import { INK, Pen, tone, tracePath } from './pen';
 import { GOLD, RED, WOOD } from './palette';
 
 export type Pose = 'idle' | 'walk' | 'work' | 'rest';
-export type Expr = 'calm' | 'smile' | 'stern' | 'sad';
+export type Expr = 'calm' | 'smile' | 'stern' | 'sad' | 'kind' | 'sly' | 'bright' | 'joy';
+/** 每个人平时的神态：田伯慈和、阿拾机灵、柳三娘爽利。 */
+export const DEFAULT_EXPR: Record<string, Expr> = { tianbo: 'kind', ashi: 'sly', hantie: 'calm', lugui: 'calm', liu: 'bright', qin: 'smile', shen: 'calm', guanshi: 'calm' };
 
 interface Face { w: number; top: number; jaw: number; chin: number; flat: number }
 interface Look {
@@ -65,10 +67,11 @@ export function drawFigure(p: Pen, id: string, x: number, y: number, h: number, 
   const px = clampN(1.4 + s * 1.3, 1.5, 3.2);
   const U = px / s / 3;
   p.shadow(x, y + 1, h * 0.27 * (0.8 + look.sw / 40), 0.3);
-  p.at(x, y, s, () => body(p, look, o, U, false));
+  const oo = { ...o, expr: o.expr && o.expr !== 'calm' ? o.expr : DEFAULT_EXPR[id] ?? 'calm' };
+  p.at(x, y, s, () => body(p, look, oo, U, false));
 }
 /** 胸像：在 (x,y,size,size) 的方块里构图，底边对齐方块底边；帽、髻可以探出上沿（见 drawPortraitCard）。双手在胸前拿着东西。 */
-export function drawPortrait(p: Pen, id: string, x: number, y: number, size: number, expr: Expr = 'calm', t = 0): void {
+export function drawPortrait(p: Pen, id: string, x: number, y: number, size: number, expr: Expr = DEFAULT_EXPR[id] ?? 'calm', t = 0): void {
   const look = LOOKS[id] ?? LOOKS.tianbo;
   const rig = rigOf(look, { pose: 'idle', t, dir: 1 }, false);
   const T = look.face.top * look.hs;
@@ -78,7 +81,7 @@ export function drawPortrait(p: Pen, id: string, x: number, y: number, size: num
   p.at(x + size / 2, y + size, s, () => { p.c.translate(0, -bottom); body(p, look, { pose: 'idle', t, dir: 1, expr, prop: true }, 1 / s * 0.9, true); });
 }
 /** 带底的头像卡：圆角方块，帽子和发髻可以探出上沿和两侧。 */
-export function drawPortraitCard(p: Pen, id: string, x: number, y: number, size: number, expr: Expr = 'calm', t = 0, ring = INK): void {
+export function drawPortraitCard(p: Pen, id: string, x: number, y: number, size: number, expr: Expr = DEFAULT_EXPR[id] ?? 'calm', t = 0, ring = INK): void {
   const look = LOOKS[id] ?? LOOKS.tianbo;
   const c = p.c, r = size * 0.16;
   p.rect(x, y, size, size, r, p.vgrad(y, size, look.bg[0], look.bg[1]), ring, 2.4);
@@ -365,16 +368,18 @@ function facePath(f: Face): string {
 
 function head(p: Pen, L: Look, o: FigOpts, lw: (n: number) => number, Uh: number, bust: boolean, ph: number): void {
   const expr = o.expr ?? 'calm';
-  const f = L.face, lwh = (n: number) => n * Uh;
+  const f = L.face, lwh = (n: number) => n * Uh * 0.82;
+  const EG = L.eyeGap * 1.05, EW = L.eyeW * 1.2;      // 五官放大一档，小尺寸也读得出
+  const sk0 = tone(L.skin[0], 0.1), sk1 = tone(L.skin[1], 0.07);
   const blink = ((o.t * 0.8 + (o.seed ?? 0) * 0.37) % 4.2) > 4.08;
   void lw;
   // ---- 后发 / 后饰
   hairBack(p, L, lwh, ph);
   // ---- 耳
-  for (const s of [-1, 1]) p.oval(s * (f.w - 0.4), 2.2, 3, 4.8, L.skin[1], INK, lwh(1.8));
+  for (const s of [-1, 1]) p.oval(s * (f.w - 0.4), 2.2, 3, 4.8, sk1, INK, lwh(1.8));
   // ---- 脸
   const fp = facePath(f);
-  p.path(fp, p.vgrad(-f.top, f.top + f.chin, tone(L.skin[0], 0.06), L.skin[0], L.skin[1]), INK, lwh(2.8));
+  p.path(fp, p.vgrad(-f.top, f.top + f.chin, tone(L.skin[0], 0.15), sk0, sk1), INK, lwh(2.6));
   // 脸侧阴影（右）与额头高光（左上）
   const c = p.c;
   c.save(); tracePath(c, fp); c.clip();
@@ -384,21 +389,21 @@ function head(p: Pen, L: Look, o: FigOpts, lw: (n: number) => number, Uh: number
   c.restore();
   // ---- 皱纹 / 眼袋 / 雀斑 / 疤
   const wr = L.wrinkles ?? 0;
-  const wc = 'rgba(100,60,40,0.5)';
+  const wc = 'rgba(110,70,50,0.32)';
   if (wr >= 1) { p.path(`M${-f.w * 0.55} ${f.chin * 0.28} Q${-f.w * 0.42} ${f.chin * 0.5} ${-f.w * 0.3} ${f.chin * 0.54}`, undefined, wc, lwh(1.2)); p.path(`M${f.w * 0.55} ${f.chin * 0.28} Q${f.w * 0.42} ${f.chin * 0.5} ${f.w * 0.3} ${f.chin * 0.54}`, undefined, wc, lwh(1.2)); }
-  if (wr >= 2) { for (let k = 0; k < 3; k++) p.path(`M${-f.w * 0.5} ${-f.top * (0.5 - k * 0.14)} Q0 ${-f.top * (0.58 - k * 0.14)} ${f.w * 0.5} ${-f.top * (0.5 - k * 0.14)}`, undefined, 'rgba(100,60,40,0.3)', lwh(1)); }
-  if (wr >= 3) { for (const s of [-1, 1]) { p.seg(s * (L.eyeGap + L.eyeW + 1.2), -0.6, s * (L.eyeGap + L.eyeW + 4.4), -2.4, wc, lwh(1)); p.seg(s * (L.eyeGap + L.eyeW + 1.2), 0.8, s * (L.eyeGap + L.eyeW + 4.2), 1.8, wc, lwh(1)); } p.path(`M${-f.w * 0.5} ${f.chin * 0.2} Q${-f.w * 0.62} ${f.chin * 0.4} ${-f.w * 0.46} ${f.chin * 0.62}`, undefined, 'rgba(100,60,40,0.28)', lwh(1)); }
-  if (L.bags) for (const s of [-1, 1]) p.path(`M${s * (L.eyeGap - L.eyeW)} ${L.eyeW * 0.9 + 1.4} Q${s * L.eyeGap} ${L.eyeW * 0.9 + 3.6} ${s * (L.eyeGap + L.eyeW)} ${L.eyeW * 0.9 + 1.4}`, undefined, 'rgba(120,90,120,0.42)', lwh(1.5));
+  if (wr >= 2) { for (let k = 0; k < 3; k++) p.path(`M${-f.w * 0.5} ${-f.top * (0.5 - k * 0.14)} Q0 ${-f.top * (0.58 - k * 0.14)} ${f.w * 0.5} ${-f.top * (0.5 - k * 0.14)}`, undefined, 'rgba(110,70,50,0.2)', lwh(1)); }
+  if (wr >= 3) p.path(`M${-f.w * 0.5} ${f.chin * 0.2} Q${-f.w * 0.62} ${f.chin * 0.4} ${-f.w * 0.46} ${f.chin * 0.62}`, undefined, 'rgba(110,70,50,0.2)', lwh(1));
+  if (L.bags) for (const s of [-1, 1]) p.path(`M${s * (EG - EW)} ${EW * 0.9 + 1.4} Q${s * EG} ${EW * 0.9 + 3.6} ${s * (EG + EW)} ${EW * 0.9 + 1.4}`, undefined, 'rgba(120,90,120,0.26)', lwh(1.2));
   if (L.freckles) for (const [dx, dy] of [[-10, 5], [-7.4, 6.8], [-11.4, 7.4], [10, 5], [7.4, 6.8], [11.4, 7.4]]) p.circle(dx, dy, 0.85, '#a8683e');
   // ---- 眼
   const ey = 0;
   const eyeP = (s: number) => {
-    const x = s * L.eyeGap, w = L.eyeW;
+    const x = s * EG, w = EW;
     const tilt = L.eye === 'sharp' ? -1.4 : L.eye === 'tired' ? 0.9 : 0;
-    const hgt = L.eye === 'narrow' ? 1.25 : L.eye === 'tired' ? 1.7 : L.eye === 'round' ? 2.7 : L.eye === 'sharp' ? 1.9 : 2.1;
+    const hgt = (L.eye === 'narrow' ? 1.4 : L.eye === 'tired' ? 1.8 : L.eye === 'round' ? 2.8 : L.eye === 'sharp' ? 2.0 : 2.3) * (expr === 'bright' || expr === 'sly' ? 1.12 : expr === 'kind' || expr === 'smile' ? 0.86 : 1);
     const ox = x + s * w, oy = ey + tilt * 0.9, ix = x - s * w, iy = ey - tilt * 0.2;
-    if (blink || expr === 'smile') { // 闭眼 / 笑眼：一道弧
-      const up = expr === 'smile' ? -1.8 : 0.9;
+    if (blink || expr === 'joy') { // 闭眼 / 笑眼：一道弧
+      const up = expr === 'joy' ? -1.8 : 0.9;
       p.path(`M${ix} ${iy + 0.6} Q${x} ${ey + up * 1.4} ${ox} ${oy + 0.6}`, undefined, INK, lwh(2));
       return;
     }
@@ -407,31 +412,36 @@ function head(p: Pen, L: Look, o: FigOpts, lw: (n: number) => number, Uh: number
     const irR = Math.min(hgt * 1.15, w * 0.62);
     c.save(); c.beginPath(); c.moveTo(ix, iy); c.quadraticCurveTo(x, ey - hgt * 2.1, ox, oy); c.quadraticCurveTo(x, ey + hgt * 1.2, ix, iy); c.clip();
     p.circle(x + (expr === 'sad' ? 0 : -s * 0.2), ey - 0.2 + (expr === 'sad' ? 0.6 : 0), irR, '#2a1e1a'); p.circle(x - 0.5 - s * 0.1, ey - irR * 0.5, irR * 0.32, '#fff');
-    if (L.eye === 'tired' || L.eye === 'narrow') p.rect(x - w - 1, ey - hgt * 2.3, w * 2 + 2, hgt * 1.15, 0, L.skin[0]); // 半垂的上眼睑
+    if (L.eye === 'tired' || L.eye === 'narrow') p.rect(x - w - 1, ey - hgt * 2.3, w * 2 + 2, hgt * 1.15, 0, sk0); // 半垂的上眼睑
     c.restore();
     // 上睑线（粗）+ 外眼角小挑
-    p.path(`M${ix} ${iy} Q${x} ${ey - hgt * 2.1 + (L.eye === 'tired' || L.eye === 'narrow' ? hgt * 1.1 : 0)} ${ox} ${oy}`, undefined, INK, lwh(2));
+    p.path(`M${ix} ${iy} Q${x} ${ey - hgt * 2.1 + (L.eye === 'tired' || L.eye === 'narrow' ? hgt * 1.1 : 0)} ${ox} ${oy}`, undefined, INK, lwh(1.6));
     if (L.age < 45 && L.hairStyle !== 'buns') p.seg(ox, oy, ox + s * 1.8, oy - 1.2, INK, lwh(1.4));
     p.path(`M${ix} ${iy} Q${x} ${ey + hgt * 1.1} ${ox} ${oy}`, undefined, 'rgba(60,30,20,0.4)', lwh(0.9));
   };
   eyeP(-1); eyeP(1);
-  // ---- 眉
-  const lift = expr === 'sad' ? 1.4 : expr === 'stern' ? -1.2 : 0, tl = L.browTilt + (expr === 'sad' ? 0.28 : expr === 'stern' ? -0.2 : 0);
-  const bcol = L.browCol ?? L.hair;
+  // ---- 眉：抬高、变细，不压眼
+  const lift = expr === 'sad' ? 1.4 : expr === 'stern' ? -0.6 : expr === 'bright' ? 1.2 : expr === 'sly' ? 0.4 : expr === 'kind' ? 0.8 : 0.4;
+  const tl = L.browTilt * 0.7 + (expr === 'sad' ? 0.28 : expr === 'stern' ? -0.14 : expr === 'kind' ? 0.22 : expr === 'bright' ? 0.05 : 0);
+  const bcol = L.browCol ?? tone(L.hair, 0.12);
   for (const s of [-1, 1]) {
-    const x0 = s * (L.eyeGap - L.eyeW - 0.8), x1 = s * (L.eyeGap + L.eyeW + 1.6), yb = -L.eyeW * 1.15 - 2.2 - lift;
-    const y0 = yb + tl * 3.2, y1 = yb - tl * 3.2 + (L.age > 50 ? 1.2 : 0);
-    p.path(`M${x0} ${y0} Q${(x0 + x1) / 2} ${Math.min(y0, y1) - 1.6} ${x1} ${y1}`, undefined, bcol, lwh(L.brow));
+    const x0 = s * (EG - EW - 0.8), x1 = s * (EG + EW + 1.6);
+    const yb = -EW * 1.12 - 2.3 - lift * 0.7 - (expr === 'sly' && s === 1 ? 1.6 : 0);
+    const y0 = yb + tl * 3, y1 = yb - tl * 3 + (L.age > 50 ? 1 : 0);
+    p.path(`M${x0} ${y0} Q${(x0 + x1) / 2} ${Math.min(y0, y1) - 1.8} ${x1} ${y1}`, undefined, bcol, lwh(Math.min(L.brow, 3.2) * 0.72));
   }
   // ---- 鼻、嘴
   const ny2 = f.chin * 0.34;
   p.path(`M${-0.4} ${ny2 - f.chin * 0.2} Q${L.nose + 0.6} ${ny2 - 1} ${L.nose * 0.5} ${ny2 + 0.8}`, undefined, 'rgba(110,60,40,0.65)', lwh(1.4));
   p.path(`M${-L.nose * 1.4} ${ny2 + 1.2} Q${-L.nose * 0.6} ${ny2 + 2.4} ${L.nose * 0.4} ${ny2 + 1.8}`, undefined, 'rgba(110,60,40,0.4)', lwh(1));
   const my = f.chin * 0.66, mw = L.mouthW;
-  if (expr === 'smile') p.path(`M${-mw - 0.6} ${my - 0.6} Q0 ${my + 4.4} ${mw + 0.6} ${my - 0.6}`, undefined, '#7e3228', lwh(2));
+  if (expr === 'smile' || expr === 'joy') p.path(`M${-mw - 0.6} ${my - 0.6} Q0 ${my + 4.4} ${mw + 0.6} ${my - 0.6}`, undefined, '#7e3228', lwh(1.8));
+  else if (expr === 'kind') p.path(`M${-mw - 0.2} ${my - 0.2} Q0 ${my + 3.2} ${mw + 0.2} ${my - 0.2}`, undefined, '#8a3a30', lwh(1.7));
+  else if (expr === 'bright') { p.path(`M${-mw - 1} ${my - 0.8} Q0 ${my + 5.6} ${mw + 1} ${my - 0.8} Q0 ${my + 0.6} ${-mw - 1} ${my - 0.8} Z`, '#fff6ea', '#7e3228', lwh(1.5)); }
+  else if (expr === 'sly') p.path(`M${-mw} ${my + 1.2} Q${mw * 0.2} ${my + 2} ${mw + 0.8} ${my - 1.4}`, undefined, '#7e3228', lwh(1.8));
   else if (expr === 'stern') p.path(`M${-mw} ${my + 0.6} L${mw} ${my + 0.1}`, undefined, '#6e2e26', lwh(2.2));
   else if (expr === 'sad') p.path(`M${-mw} ${my + 1.4} Q0 ${my - 1.6} ${mw} ${my + 1.4}`, undefined, '#7a3a30', lwh(1.9));
-  else p.path(`M${-mw} ${my + 0.2} Q0 ${my + 1.6} ${mw} ${my + 0.2}`, undefined, '#82382e', lwh(1.8));
+  else p.path(`M${-mw} ${my + 0.2} Q0 ${my + 1.6} ${mw} ${my + 0.2}`, undefined, '#82382e', lwh(1.7));
   if (L.age > 45 && L.age < 70) p.seg(-mw - 1.6, my - 1.2, -mw - 2.4, my + 2.4, wc, lwh(1));
   if (L.scar) { p.seg(f.w * 0.42, -f.top * 0.5, f.w * 0.78, f.chin * 0.55, 'rgba(150,50,46,0.95)', lwh(2)); p.seg(f.w * 0.5, -f.top * 0.15, f.w * 0.68, f.chin * 0.02, 'rgba(250,220,210,0.9)', lwh(1)); p.seg(f.w * 0.56, f.chin * 0.22, f.w * 0.72, f.chin * 0.3, 'rgba(250,220,210,0.9)', lwh(1)); }
   // ---- 须
