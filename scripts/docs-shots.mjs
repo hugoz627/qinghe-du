@@ -69,7 +69,7 @@ async function furnish(page, o = {}) {
   await furnish(page, { tab: 'town' }); await shot(page, '04b-town');
   await page.mouse.move(195, 420); await page.mouse.wheel(0, 300); await page.waitForTimeout(600); await shot(page, '33-town-scrolled');   // 地图可以上下拖动：滚到下面的几排
   await page.mouse.wheel(0, -600); await page.waitForTimeout(300);
-  await page.evaluate(() => { const a = window.__qinghe.app; a.buildMode = true; }); await page.waitForTimeout(400); await click(page, 'tile:20'); await page.waitForTimeout(500); await shot(page, '04-build');
+  await page.evaluate(() => { const a = window.__qinghe.app; a.buildMode = true; }); await page.waitForTimeout(400); await click(page, 'tile:20', true); await page.waitForTimeout(500); await shot(page, '04-build');
   await page.evaluate(() => { window.__qinghe.app.popups = []; window.__qinghe.app.buildMode = false; });
   await furnish(page, { tab: 'people' }); await shot(page, '05-people');
   await furnish(page, { tab: 'market' }); await page.evaluate(() => { window.__qinghe.app.sel.marketTab = 4; }); await page.waitForTimeout(400); await shot(page, '11-market'); await page.evaluate(() => { window.__qinghe.app.sel.marketTab = 0; });

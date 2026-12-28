@@ -32,6 +32,7 @@ export function soft(col: string): string {
   r = l + (r - l) * k; g = l + (g - l) * k; b = l + (b - l) * k;
   r += (244 - r) * 0.09; g += (236 - g) * 0.09; b += (216 - b) * 0.09;
   const out = `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${+a.toFixed(3)})`;
+  if (softCache.size > 2500) softCache.clear();     // 带渐变透明度的动态颜色会一直产生新串，别让缓存无限长
   softCache.set(col, out); return out;
 }
 /** 渐变的各档颜色向平均色靠拢 40%：明暗过渡变平缓，没有"亮面—暗面"的塑料反差 */
