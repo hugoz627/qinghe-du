@@ -147,6 +147,19 @@ if (want('v4')) {
   await setup(w.page, { day: 30, tab: 'town' }); await shot(w.page, 'v4-town-1280');
   await w.page.evaluate(() => { window.__qinghe.app.decorForce = 'spring'; }); await w.page.waitForTimeout(900); await shot(w.page, 'v4-spring-1280'); await w.ctx.close();
 }
+if (want('v5')) {
+  const { ctx, page } = await open({ width: 390, height: 844 }, 2);
+  await setup(page, { day: 90, tab: 'town' });
+  await page.evaluate(() => { const a = window.__qinghe.app; a.decorForce = 'spring'; a.sel.tile = 2; });
+  await page.waitForTimeout(1200); await shot(page, 'v5-spring-sel-390');
+  await page.evaluate(() => { const a = window.__qinghe.app; a.sel.tile = -1; a.buildMode = true; });
+  await page.waitForTimeout(400); await click(page, 'tile:20').catch(() => {}); await page.waitForTimeout(900); await shot(page, 'v5-spring-build-390');
+  await page.evaluate(() => { const a = window.__qinghe.app; a.popups = []; a.buildMode = false; a.sel.tile = -1; a.tab = 'town'; });
+  await page.waitForTimeout(800); await shot(page, 'v5-spring-town-390');
+  await page.evaluate(() => { const a = window.__qinghe.app; a.tab = 'more'; }); await page.waitForTimeout(600);
+  await page.mouse.move(195, 420); await page.mouse.wheel(0, 700); await page.waitForTimeout(500); await shot(page, 'v5-spring-more-390');
+  await ctx.close();
+}
 if (want('seasons')) {
   const { ctx, page } = await open({ width: 390, height: 844 }, 2);
   await setup(page, { day: 30, tab: 'town' });

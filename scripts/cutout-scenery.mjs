@@ -45,7 +45,7 @@ for (const f of readdirSync(srcDir).filter((x) => /\.(jpe?g|png)$/i.test(x))) {
       const p = parts[i], file = `building/${id}-${i + 1}.png`;
       // 画布下方留一点边，让脚下的土地渲染得到
       await sharp(p.buf, { raw: { width: p.w, height: p.h, channels: 4 } }).resize(Math.min(p.w, 420), null, { kernel: 'lanczos3' }).png(PNG).toFile(join(out, file));
-      tiers.push({ file, w: +(p.w * k).toFixed(1), h: +(p.h * k).toFixed(1), foot: [0.5, 0.9], door: (DOORS[id] ?? [])[i] ?? [0.3, 0.88, 0.36], couplets: !!(DOORS[id] ?? [])[i] });
+      tiers.push({ file, w: +(p.w * k).toFixed(1), h: +(p.h * k).toFixed(1), foot: [0.5, 0.9], door: (DOORS[id] ?? [])[i] ?? [0.3, 0.88, 0.36], couplets: !!(DOORS[id] ?? [])[i] && !(id === 'weir' && i === 0) });
     }
     manifest.buildings[id] = { tiers };
     console.log(`${id}: ${parts.map((p) => `${p.w}×${p.h}`).join('  ')}  设计宽 ${tiers.map((t) => t.w).join('/')}`);

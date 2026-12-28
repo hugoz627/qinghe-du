@@ -1,8 +1,8 @@
 // 美术画廊：?gallery=buildings|people|crops 打开，用来逐项检查画风（开发用，不影响游戏）。
 import { drawBuildingAnim, drawBuildingStatic } from '../ui/gfx/buildings';
-import { setCanvasFactory } from '../ui/gfx/cache';
+import { setCanvasFactory, setScreenPx } from '../ui/gfx/cache';
 import { setArtSource, setImageLoader } from '../ui/gfx/portraits';
-import { preloadScenery, setScenerySource, sceneryVersion } from '../ui/gfx/scenery';
+import { buildingTier, preloadScenery, setScenerySource, sceneryVersion } from '../ui/gfx/scenery';
 import { webArtSources } from './artSource';
 import { Pen } from '../ui/gfx/pen';
 import { LOOKS, drawFigure, drawPortraitCard, type Expr, type Pose } from '../ui/gfx/people';
@@ -16,20 +16,25 @@ export function runGallery(canvas: HTMLCanvasElement, kind: string, season: numb
   const dpr = 2;
   const W = kind === 'people' ? 1200 : 1200, H = 800;
   canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const marks = new URLSearchParams(location.search).has('marks');
+  const zoom = +(new URLSearchParams(location.search).get('zoom') ?? 1.55);
+  setScreenPx(dpr * zoom);     // 画廊里建筑是整体放大画的：精灵烘焙的清晰度要跟上（春联的字够大才写字）
   const festive = season === 4, sn = festive ? 3 : season;   // season=4：春节（雪夜 + 灯笼春联）
   const draw = (t: number) => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#cfe8dc'); g.addColorStop(1, '#a8d070'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     if (kind === 'buildings') {
       const list = ids ?? ['house', 'granary', 'dock', 'market', 'mill', 'temple'];
+      // zoom：每座建筑一整行（三档并排）放大看细节；默认 1.55，六座一屏
+      const big = zoom > 2;
       list.forEach((id, i) => {
         [1, 3, 5].forEach((L, j) => {
-          const block = Math.floor(i / 3), row = i % 3;
-          const cx = 100 + block * 600 + j * 200, cy = 190 + row * 240;
-          ctx.save(); ctx.translate(cx, cy); ctx.scale(1.55, 1.55);
+          const cx = big ? 100 + j * 390 : 100 + Math.floor(i / 3) * 600 + j * 200, cy = big ? 230 + (i % 3) * 260 : 190 + (i % 3) * 240;
+          ctx.save(); ctx.translate(cx + (big ? 70 : 0), cy + (big ? 20 : 0)); ctx.scale(zoom, zoom);
           const p = new Pen(ctx);
           drawBuildingStatic(p, id, { L, season: sn, festive });
           drawBuildingAnim(p, id, { L, season: sn, festive }, t);
+          if (marks) { const tr = buildingTier(id, L); if (tr) { const x = tr.w * tr.door[0] - tr.w * tr.foot[0], yb = tr.h * tr.door[1] - tr.h * tr.foot[1], hh = tr.h * tr.door[2]; ctx.strokeStyle = '#f0f'; ctx.lineWidth = 0.6; ctx.strokeRect(x - 3, yb - hh, 6, hh); ctx.beginPath(); ctx.moveTo(x - 8, yb); ctx.lineTo(x + 8, yb); ctx.stroke(); } }
           ctx.restore();
         });
       });

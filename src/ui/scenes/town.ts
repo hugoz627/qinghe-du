@@ -13,7 +13,7 @@ import type { App } from '../app';
 import { setLW } from '../app';
 import { bakePx, blit, sprite } from '../gfx/cache';
 import { drawBuildingAnim, drawBuildingStatic, SPRITE_BOX } from '../gfx/buildings';
-import { buildingDoor, buildingTier, drawProp, hasBuildingArt } from '../gfx/scenery';
+import { buildingDoor, buildingTier, drawFestDoorCloseup, drawProp, hasBuildingArt } from '../gfx/scenery';
 import { drawFigure, drawPortrait, setFigurePx, type Pose } from '../gfx/people';
 import { INK, Pen, tone } from '../gfx/pen';
 import { GOLD, WOOD } from '../gfx/palette';
@@ -353,7 +353,7 @@ export function openTile(app: App, i: number): void {
           const bs = Math.min(0.72, (cardH - 12) / 80, 64 / 108);
           ui.rrect(x + 6, y + h + 6, 68, cardH - 12, 10, 'rgba(120,170,100,0.18)', undefined);
           ui.ctx.save(); ui.ctx.beginPath(); ui.ctx.rect(x + 6, y + h + 6, 68, cardH - 12); ui.ctx.clip();
-          blit(ui.ctx, spr, x + 40, y + h + cardH / 2 + 30 * bs, bs);
+          if (!(app.spring && drawFestDoorCloseup(ui.ctx, def.id, 1, x + 6, y + h + 6, 68, cardH - 12, app.scale * app.dpr))) blit(ui.ctx, spr, x + 40, y + h + cardH / 2 + 30 * bs, bs);
           ui.ctx.restore();
           ui.text(def.name, x + 82, y + h + 8, { size: 15, bold: true });
           ui.text(ct.text, x + 82 + ui.measure(def.name, 15, true) + 8, y + h + 10, { size: 12, color: ct.ok ? C.greenD : C.red });
@@ -376,7 +376,7 @@ export function openTile(app: App, i: number): void {
     draw: (ui, x, y, w) => {
       let h = 0;
       const spr = sprite(`b:${b.id}:${b.level}:${dateOf(st.day).season}:false`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, app.scale * app.dpr * 0.6, (pp) => drawBuildingStatic(pp, b.id, { L: b.level, season: dateOf(st.day).season, festive: false }));
-      blit(ui.ctx, spr, x + 40, y + 88, 0.6);
+      if (!(app.spring && drawFestDoorCloseup(ui.ctx, b.id, b.level, x, y + 6, 80, 82, app.scale * app.dpr))) blit(ui.ctx, spr, x + 40, y + 88, 0.6);
       h += ui.para(b.level === 0 ? '一片废墟，修一修还能用。' : def.desc, x + 90, y + 2, w - 90, { size: 13, lh: 19, color: C.ink2 }) + 6;
       h = Math.max(h, 78);
       const adj = activeAdjacency(st, i);

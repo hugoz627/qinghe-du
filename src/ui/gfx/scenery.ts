@@ -5,6 +5,7 @@ import { ImageStore, shrinkImage, type ArtSource, type Img } from './imagestore'
 import { normalizeScenery, seasonSetFor, tierIndex, type GroundKind, type PropArt, type SceneryManifest, type TierArt, type TreeKind } from './sceneryManifest';
 import { INK, Pen, rng } from './pen';
 import { RED } from './palette';
+import { coupletFor, doorLight, festLantern, redPaper, writeHorizontal, writeVertical } from './festtrim';
 
 const store = new ImageStore();
 let man: SceneryManifest = normalizeScenery(null);
@@ -68,38 +69,48 @@ export function buildingArtSprite(id: string, L: number, env: EnvLike, px: numbe
     c.imageSmoothingEnabled = true; (c as unknown as { imageSmoothingQuality: string }).imageSmoothingQuality = 'high';
     c.drawImage(shrinkImage(im, t.w * px, t.h * px, newCanvas) as CanvasImageSource, -ox, -oy, t.w, t.h);
     grade(c, t.w, t.h, ox, oy, season, snowy, t.file.length + L, env.festive);
-    if (env.festive) festiveTrim(p, t, ox, oy);
+    if (env.festive) festiveTrim(p, t, ox, oy, px, t.file.length * 7 + L);
   }, false);
 }
-/** 春节装饰：门里透出暖光（墙面上一团暖色、门洞亮着）、门两侧的春联、门楣的横批、门口一对大红灯笼和它们的光晕、门边挂鞭炮。门的位置逐座标定过（doors.json）。 */
-function festiveTrim(p: Pen, t: TierArt, ox: number, oy: number): void {
-  const c = p.c, [dx, db, dh] = t.door, x = t.w * dx - ox, yb = t.h * db - oy, hh = Math.max(14, t.h * dh), dw = Math.max(5, t.w * 0.055);
-  // 暖光：以门为中心，照亮周围的墙面（只落在房子的像素上）
-  c.save(); c.globalCompositeOperation = 'source-atop';
-  const R = Math.max(t.w, t.h) * 0.26, g = c.createRadialGradient(x, yb - hh * 0.45, 0, x, yb - hh * 0.45, R);
-  g.addColorStop(0, 'rgba(255,206,118,0.22)'); g.addColorStop(0.5, 'rgba(255,186,96,0.06)'); g.addColorStop(1, 'rgba(255,170,70,0)');
-  c.fillStyle = g; c.fillRect(-ox, -oy, t.w, t.h);
-  // 门洞亮着：金黄的一道光
-  const dg = c.createLinearGradient(0, yb - hh, 0, yb); dg.addColorStop(0, 'rgba(255,230,150,0.92)'); dg.addColorStop(1, 'rgba(255,160,60,0.9)');
-  c.fillStyle = dg; c.fillRect(x - dw * 0.95, yb - hh, dw * 1.9, hh);
+/** 春节的大尺寸预览（建筑详情、建造弹窗、图鉴）：把门口放大到框里居中，春联、横批的字能读出来。画了返回 true；没有插画返回 false。
+ *  px 是屏幕每设计单位的设备像素（不含 z）；z 是放大倍数。 */
+export function drawFestDoorCloseup(c: CanvasRenderingContext2D, id: string, L: number, x: number, y: number, w: number, h: number, px: number, z = 1.7): boolean {
+  const t = buildingTier(id, L);
+  if (!t || !store.isLoaded(t.file)) return false;
+  const spr = buildingArtSprite(id, L, { season: 3, festive: true }, px * z);
+  if (!spr) return false;
+  const dx = (t.door[0] - t.foot[0]) * t.w, dyb = (t.door[1] - t.foot[1]) * t.h, hh = Math.max(14, t.h * t.door[2]);
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+  blit(c, spr, x + w / 2 - dx * z, y + h * 0.62 - (dyb - hh * 0.35) * z, z);
   c.restore();
-  // 春联：手绘的红纸（拉伸到门两侧），再加金色的字痕；门楣贴横批
-  const cw = Math.max(5.4, t.w * 0.058), ch = Math.min(hh * 1.05, t.h * 0.3);
-  for (const sx of [-1, 1]) {
-    const cx = x + sx * (dw + cw * 0.9), top = yb - ch * 0.98;
-    if (!drawFestBox(p, 'couplet', cx - cw / 2, top, cw, ch)) p.rect(cx - cw / 2, top, cw, ch, 0.8, '#d8402c', INK, 0.9);
-    for (let k = 0; k < 4; k++) p.seg(cx, top + 4 + k * ch * 0.2, cx, top + 6.6 + k * ch * 0.2, '#ffd27a', 1.4);
+  return true;
+}
+/** 春节装饰（门的位置逐座标定，见 doors.json）：门缝透光、门两侧竖排写字的春联、门楣横批、檐下一对灯笼、门边鞭炮。 */
+function festiveTrim(p: Pen, t: TierArt, ox: number, oy: number, px: number, key: number): void {
+  const c = p.c, [dx, db, dh] = t.door, x = t.w * dx - ox, yb = t.h * db - oy, hh = Math.max(14, t.h * dh), dw = Math.max(5, t.w * 0.055);
+  doorLight(p, x, yb, hh, dw, t.w, t.h, ox, oy);
+  const cp = coupletFor(key);
+  if (!t.couplets) {       // 门太小或被挡住（如堤堰一档的小石屋）：不贴春联，只有透光和一对灯笼
+    const ls0 = Math.max(0.5, Math.min(0.8, hh / 28));
+    for (const sx of [-1, 1]) festLantern(p, x + sx * (dw + 5 * ls0), Math.max(-oy + 2, yb - hh - 5 * ls0), ls0);
+    return;
   }
-  const hw = dw * 2 + cw * 1.2, hy = yb - ch - 5.4;
-  p.rect(x - hw / 2, hy, hw, 4.8, 0.8, '#d8402c', INK, 0.9); p.circle(x, hy + 2.4, 1.3, '#ffd27a');
-  // 门口一对大灯笼：红得足，带一圈光晕
-  const ly = yb - ch - 1, lx = dw + cw * 2.2 + t.w * 0.07, ls = Math.max(1.25, t.w / 90);
-  for (const sx of [-1, 1]) {
-    const px2 = x + sx * lx;
-    c.save(); const gl = c.createRadialGradient(px2, ly + 10, 0, px2, ly + 10, 17 * ls); gl.addColorStop(0, 'rgba(255,130,70,0.36)'); gl.addColorStop(1, 'rgba(255,130,70,0)'); c.fillStyle = gl; c.fillRect(px2 - 22 * ls, ly - 12 * ls, 44 * ls, 44 * ls); c.restore();
-    p.seg(px2, ly - 4, px2, ly + 1, INK, 1.2);
-    if (!drawFest(p, 'lantern', px2, ly, ls)) lanternDot(p, px2, ly + 6);
-  }
+  const cw = Math.max(5.6, Math.min(8.5, t.w * 0.062)), ch = Math.min(hh * 1.55, t.h * 0.36), cell = ch / 7.3, cs = Math.min(cw * 0.78, cell * 0.92);
+  const charPx = cs * px;
+  const gap = dw + cw * 0.62 + 0.8;
+  const top = yb - ch * 0.99;
+  [[-1, cp.up], [1, cp.down]].forEach(([sx, txt], i) => {
+    const cx = x + (sx as number) * gap;
+    redPaper(p, cx - cw / 2, top, cw, ch, key * 2 + i);
+    writeVertical(c, txt as string, cx, top + ch * 0.04, cell * 0.97, cs, charPx);
+  });
+  // 横批：门楣上，四个字横排
+  const hw = Math.min(dw * 2 + cw * 2.4, t.w * 0.56), hhh = Math.max(4.2, cw * 0.72), hy = top - hhh - 1.4, hcell = hw / 4;
+  redPaper(p, x - hw / 2, hy, hw, hhh, key * 2 + 5);
+  writeHorizontal(c, cp.top, x - hw / 2, hy + hhh / 2 + 0.1, hcell, Math.min(hhh * 0.8, hcell * 0.8), Math.min(hhh * 0.8, hcell * 0.8) * px);
+  // 檐下灯笼：从横木钩上垂下来，在横批两侧
+  const ls = Math.max(0.5, Math.min(0.95, t.w / 118, hh / 30)), lx = Math.max(hw / 2 + 5.5 * ls, dw + cw * 1.9 + 3.4 * ls), ly = Math.max(-oy + 2, hy - 7.2 * ls);
+  for (const sx of [-1, 1]) festLantern(p, x + sx * Math.min(lx, x + ox - 8 * ls, t.w - (x + ox) - 8 * ls), ly, ls);
   drawFest(p, 'cracker', x + dw + cw * 3.2 + t.w * 0.2, yb - ch * 0.95, Math.max(0.5, t.w / 170));
 }
 function lanternDot(p: Pen, x: number, y: number): void {

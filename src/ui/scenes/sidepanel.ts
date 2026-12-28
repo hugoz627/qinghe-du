@@ -14,6 +14,7 @@ import { GOLD } from '../gfx/palette';
 import { drawPortraitCard } from '../gfx/people';
 import { C, type Rect, type Ui } from '../ui';
 import { openTile } from './town';
+import { drawFestDoorCloseup } from '../gfx/scenery';
 import { openResident } from './people';
 import { paperPanel } from './widgets';
 
@@ -34,7 +35,7 @@ export function drawSidePanel(app: App, ui: Ui, r: Rect): void {
       const spr = sprite(`b:${b.id}:${b.level}:${season}:false`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, app.scale * app.dpr * 0.8, (pp) => drawBuildingStatic(pp, b.id, { L: b.level, season, festive: false }));
       p.rect(ix, y, 86, 70, 12, p.vgrad(y, 70, '#dff0e0', '#b8d8a4'), INK, 2);
       c.save(); c.beginPath(); c.rect(ix + 1, y + 1, 84, 68); c.clip();
-      blit(c, spr, ix + 43, y + 62, 0.56);
+      if (!(app.spring && drawFestDoorCloseup(c, b.id, b.level, ix + 1, y + 1, 84, 68, app.scale * app.dpr))) blit(c, spr, ix + 43, y + 62, 0.56);
       c.restore();
       p.text(def.name, ix + 98, y + 12, 18, INK, undefined, 0, 'left', 900);
       // 等级：五格小牌

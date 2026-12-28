@@ -142,10 +142,10 @@ describe('逐座标定的门（春联、灯笼、人站的位置）', () => {
   const doors = JSON.parse(readFileSync('art/scenery/doors.json', 'utf8')) as Record<string, number[][]>;
   const man = JSON.parse(readFileSync('art/scenery/manifest.json', 'utf8')) as { buildings: Record<string, { tiers: { door: number[]; couplets: boolean }[] }> };
   const IDS = ['house', 'granary', 'canal', 'shed', 'weir', 'market', 'dock', 'mill', 'brewery', 'loom', 'teahouse', 'apothecary', 'school', 'temple'];
-  it('14 种建筑 × 三档都标定过，数值合理，清单里的门与标定表一致，且都贴春联', () => {
+  it('14 种建筑 × 三档都标定过，数值合理，清单里的门与标定表一致，且都贴春联（堤堰一档除外）', () => {
     for (const id of IDS) {
       expect(doors[id], id).toHaveLength(3);
-      doors[id].forEach((d, i) => { expect(d[0]).toBeGreaterThan(0.1); expect(d[0]).toBeLessThan(0.9); expect(d[1]).toBeGreaterThan(0.25); expect(d[1]).toBeLessThan(0.9); expect(d[2]).toBeGreaterThan(0.06); expect(d[2]).toBeLessThan(0.4); expect(man.buildings[id].tiers[i].door, `${id}-${i}`).toEqual(d); expect(man.buildings[id].tiers[i].couplets).toBe(true); });
+      doors[id].forEach((d, i) => { expect(d[0]).toBeGreaterThan(0.1); expect(d[0]).toBeLessThan(0.9); expect(d[1]).toBeGreaterThan(0.25); expect(d[1]).toBeLessThan(0.9); expect(d[2]).toBeGreaterThan(0.06); expect(d[2]).toBeLessThan(0.4); expect(man.buildings[id].tiers[i].door, `${id}-${i}`).toEqual(d); expect(man.buildings[id].tiers[i].couplets).toBe(!(id === 'weir' && i === 0)); });   // 堤堰一档的草屋太小，只挂灯笼
     }
   });
 });

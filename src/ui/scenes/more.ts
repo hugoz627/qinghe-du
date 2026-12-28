@@ -11,6 +11,7 @@ import { SEASON_NAMES, dateOf } from '../../core/calendar';
 import { festivals } from '../../core/festival';
 import { blit, sprite } from '../gfx/cache';
 import { drawBuildingStatic, SPRITE_BOX } from '../gfx/buildings';
+import { drawFestDoorCloseup } from '../gfx/scenery';
 import { drawPortraitCard } from '../gfx/people';
 import { INK, Pen } from '../gfx/pen';
 import { C, type Rect, type Ui } from '../ui';
@@ -87,7 +88,7 @@ function drawChronicle(app: App, ui: Ui, y0: number, w: number): number {
     if (lv) {
       const season = dateOf(st.day).season;
       const spr = sprite(`b:${def.id}:${lv}:${season}:false`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, px * 0.4, (pp) => drawBuildingStatic(pp, def.id, { L: lv, season, festive: false }));
-      const c = ui.ctx; c.save(); c.beginPath(); c.rect(x + 1, yy + 1, bw - 2, bh - 2); c.clip(); blit(c, spr, x + bw / 2, yy + bh - 8, Math.min(0.42, (bw - 6) / 120)); c.restore();
+      const c = ui.ctx; c.save(); c.beginPath(); c.rect(x + 1, yy + 1, bw - 2, bh - 2); c.clip(); if (!(app.spring && drawFestDoorCloseup(c, def.id, lv, x + 1, yy + 1, bw - 2, bh - 2, app.scale * app.dpr, 1.5))) blit(c, spr, x + bw / 2, yy + bh - 8, Math.min(0.42, (bw - 6) / 120)); c.restore();
       p.circle(x + 9, yy + 9, 7, lv >= 5 ? '#ffe08a' : lv >= 3 ? '#d8f0c8' : '#f6ecd0', INK, 1.6); p.text(String(lv), x + 9, yy + 9.6, 9, INK, undefined, 0, 'center', 900);
     } else p.text('？', x + bw / 2, yy + bh / 2 + 1, 20, 'rgba(90,70,50,0.4)', undefined, 0, 'center', 900);
     p.text(def.name, x + bw / 2, yy + bh + 11, 11, lv ? INK : C.ink3, undefined, 0, 'center', 800);

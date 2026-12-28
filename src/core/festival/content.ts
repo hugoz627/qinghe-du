@@ -11,6 +11,9 @@ export const COUPLETS: Couplet[] = [
   { up: '渠通堰固丰年至', down: '谷满仓盈福气来', wrong: ['谷满仓盈福气到', '福气满仓'], why: '"渠通堰固"对"谷满仓盈"，"丰年至"对"福气来"，上仄下平。"到"是仄声，不合。' },
 ];
 
+/** 横批：四个字，贴在门楣上，全部原创。画面里按建筑编号轮着取。 */
+export const HENGPI = ['春回渡口', '福满人家', '岁岁平安', '五谷丰登', '门庭纳福', '喜迎新春', '年丰人寿', '万象更新'];
+
 export interface Riddle { q: string; options: string[]; answer: number; hint: string }
 export const RIDDLES: Riddle[] = [
   { q: '不点自明身带光，夜夜守在渡头旁。风来不倒雨不灭，只等行人早靠岸。（打一物）', options: ['灯', '桩', '碑', '旗'], answer: 0, hint: '夜里给行人指路的，是渡口最老的东西。' },
