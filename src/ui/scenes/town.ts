@@ -1,10 +1,10 @@
 import { sceneryVersion } from '../gfx/scenery';
-import { TOWN_COLS, TOWN_ROWS, BUILDINGS, BUILDING_BY_ID } from '../../core/data/buildings';
+import { ADJACENCY, TOWN_COLS, TOWN_ROWS, BUILDINGS, BUILDING_BY_ID } from '../../core/data/buildings';
 import { RESIDENTS } from '../../core/data/residents';
 import { goodName } from '../../core/data/goods';
 import { buyItem } from '../../core/economy';
 import { assign, postName, residentAt } from '../../core/residents';
-import { activeAdjacency, openTownRows, tileCol, tileRow } from '../../core/state';
+import { activeAdjacency, neighbors, openTownRows, tileCol, tileRow } from '../../core/state';
 import { activeAdjacencySafe } from '../../core/botUtil';
 import { build, canAfford, canBuildAt, levelCost, setRecipe, upgrade, upgradeCost, isUnlocked, type Cost } from '../../core/town';
 import { dateOf } from '../../core/calendar';
@@ -13,13 +13,13 @@ import type { App } from '../app';
 import { setLW } from '../app';
 import { bakePx, blit, sprite } from '../gfx/cache';
 import { drawBuildingAnim, drawBuildingStatic, SPRITE_BOX } from '../gfx/buildings';
-import { buildingDoor, buildingTier, hasBuildingArt } from '../gfx/scenery';
+import { buildingDoor, buildingTier, drawProp, hasBuildingArt } from '../gfx/scenery';
 import { drawFigure, drawPortrait, setFigurePx, type Pose } from '../gfx/people';
 import { INK, Pen, tone } from '../gfx/pen';
 import { GOLD, WOOD } from '../gfx/palette';
 import { FILLER_BOX, FILLER_KINDS, drawFiller } from '../gfx/fillers';
-import { gridX0, drawLockedFog, mainRoadPts, sampleRoad, drawTownBg, drawTownLive, MAP_H, MAP_W, PX, PY, SPRITE_SCALE, tileGeom, TOP } from '../gfx/townmap';
-import { flowers, grassTuft, tree, type Env } from '../gfx/landscape';
+import { gridX0, drawLockedFog, fogY, mainRoadPts, roadXAt, sampleRoad, drawTownBg, drawTownLive, MAP_H, MAP_W, PX, SPRITE_SCALE, tileGeom, WELL_Y, type Door } from '../gfx/townmap';
+import { fenceRun, type Env } from '../gfx/landscape';
 import { bigMoon, dragonBoat, fireworks, glow, kite, lanternString, mooncakes, mugwort, nightWash } from '../gfx/festival';
 import { C, type Rect, type Ui } from '../ui';
 import { drawSidePanel } from './sidepanel';
@@ -40,146 +40,203 @@ export function drawTown(app: App, ui: Ui, r: Rect): void {
   const c = ui.ctx;
   const env = townEnv(app);
   const wide = app.wide;
-  // ---- 地图区与侧栏
+  // ---- 版面：手机上地图按 1:1 画（房子不缩小），放不下就让地图可以上下拖动；宽屏整张铺满，右边是信息栏
   const sideW = wide ? 372 : 0;
-  // 手机：下面的信息面板至少留 172；屏幕矮（小屏机、有节庆横幅、有安全区）时把地图整体缩小一点，而不是挤掉面板
-  const scN = Math.max(0.7, Math.min(1, (r.h - 172) / MAP_H));
-  const view = { x: r.x, y: r.y, w: r.w, h: wide ? r.h : MAP_H * scN };
-  const sc = wide ? Math.min(view.h / MAP_H, 1.5) : scN;
+  const view = { x: r.x, y: r.y, w: r.w, h: wide ? r.h : Math.max(220, r.h - 176) };
+  const sc = wide ? Math.min(view.h / MAP_H, 1.5) : 1;
   const W = Math.max(MAP_W, view.w / sc);   // 逻辑宽度（宽屏时两侧会延伸出更多风景）
   const gridW = Math.max(MAP_W, W - sideW / sc);
-  const PXt = wide ? Math.min(124, Math.max(PX, (gridW - 70) / TOWN_COLS)) : PX;
-  const SS = SPRITE_SCALE * PXt / PX;
+  const kx = wide ? Math.max(1, Math.min(1.9, (gridW - 24) / MAP_W)) : 1;   // 横向把聚落铺开（只拉开间距，房子不变形）
+  const PXt = PX * kx;
+  const SS = SPRITE_SCALE * (1 + (kx - 1) * 0.25);
+  const kk = SS / 0.64;                     // 代码画的小件（旧坐标系 0.64）按它缩放
   const gx0 = gridX0(gridW, PXt);
   const px = sc * app.scale * app.dpr;
-  // 外部（侧栏/面板）可见的点击坐标换算：地图内的 (x,y) -> 屏幕逻辑坐标
-  const sx = (x: number) => view.x + (view.w - W * sc) / 2 + x * sc;
+  const ox = (view.w - W * sc) / 2;
+  // 地图坐标 -> 屏幕逻辑坐标（滚动区内部的坐标系：滚动为 0 时的位置）
+  const sx = (x: number) => view.x + ox + x * sc;
   const sy = (y: number) => view.y + y * sc;
-
-  c.save();
-  c.beginPath(); c.rect(view.x, view.y, view.w, view.h); c.clip();
-  c.translate(view.x + (view.w - W * sc) / 2, view.y); c.scale(sc, sc);
-  const p = new Pen(c);
-  setFigurePx(px);
-  // 底图（缓存）
-  const bg = sprite(`townbg:${sceneryVersion()}:${env.season}:${env.festive}:${env.moon ? 'm' : ''}:${Math.round(W)}:${Math.round(PXt)}:${Math.round(gridW)}`, W, MAP_H, 0, 0, px, (pp) => drawTownBg(pp, W, MAP_H, env, PXt, gridW));
-  blit(c, bg, 0, 0);
-  drawTownLive(p, W, env, app.t, gx0, PXt);
   const rows = openTownRows(st);
   const buildMode = app.buildMode;
+  const FH = 32;
 
-  // ---- 居民：沿主街与支路走动；做工的站在自家门前；歇着的坐在井边。个头按"门高左右"。
-  const FH = 34 * Math.sqrt(SS / SPRITE_SCALE);
-  const road = sampleRoad(mainRoadPts(gx0, PXt, MAP_H), 10);
-  const roadObj = makeRoad(road);
-  const present = RESIDENTS.filter((rr) => st.residents[rr.id].present);
-  const kk = SS / SPRITE_SCALE;
-  const blds: { cx: number; base: number; id: string }[] = [];
-  st.buildings.forEach((b, i) => { if (b && tileRow(i) < rows) { const g = tileGeom(i, gx0, PXt); blds.push({ cx: g.cx, base: g.base, id: b.id }); } });
-  const wellY = TOP + PY * 2.45 + 9, wellX = road[Math.max(0, road.findIndex((q) => q[1] >= TOP + PY * 2.45))][0];
-  const restSlots: [number, number][] = [[-30, 7], [30, 7], [-14, 15], [16, 16], [0, 21]];
-  let restN = 0;
-  const wants: Want[] = present.map((rr, k) => {
-    const rs = st.residents[rr.id];
-    const home = rs.post && rs.post !== 'farm' ? st.buildings.findIndex((b, i) => b && b.id === rs.post && b.level > 0 && tileRow(i) < rows) : -1;
-    if (home >= 0) {
-      const g = tileGeom(home, gx0, PXt), id = st.buildings[home]!.id;
-      // 各人有各人的站位：门前偏一侧；磨坊水车在左，所以站右；码头站在广场正中
-      const side = id === 'mill' ? 1 : id === 'dock' ? 0.25 : (k % 2 ? 1 : -1);
-      const door = buildingDoor(id, st.buildings[home]!.level);     // 插画建筑：站在门前
-      if (door) { const dx = Math.max(-door.w * 0.42, Math.min(door.w * 0.42, door.dx)) * SS; return { id: rr.id, role: 'work' as const, sx: g.cx + dx + (k % 2 ? 7 : -7), sy: g.base + 9, sdir: dx >= 0 ? -1 : 1 }; }
-      return { id: rr.id, role: 'work' as const, sx: g.cx + side * 24 * kk, sy: g.base + 12, sdir: side >= 0 ? -1 : 1 };
-    }
-    if (rs.post === 'farm' || k % 3 === 2) { // 歇着：围着水井，各占一个座
-      const sl = restSlots[restN++ % restSlots.length];
-      return { id: rr.id, role: 'rest' as const, sx: wellX + sl[0], sy: wellY + sl[1], sdir: sl[0] > 0 ? -1 : 1 };
-    }
-    return { id: rr.id, role: 'walk' as const };
+  // ---- 门口：路通到这里，房子脚下的泥地也以它为中心
+  const doors: Door[] = [];
+  st.buildings.forEach((b, i) => {
+    if (!b || tileRow(i) >= rows || b.level <= 0) return;
+    const g = tileGeom(i, gx0, PXt), dr = buildingDoor(b.id, b.level);
+    doors.push({ i, x: g.cx + (dr ? Math.max(-dr.w * 0.4, Math.min(dr.w * 0.4, dr.dx)) * SS : 0), y: g.base + 1, w: (dr ? dr.w : 70) * SS, id: b.id, L: b.level });
   });
-  const sim = app.folk.step(app.dt, app.t, wants, roadObj);
-  const folks = sim.map((f) => ({ ...f }));
-  // 不被建筑挡住：落在某座建筑身后的，挪到它门前；再把挨得太近的人推开
-  for (const f of folks) for (const b of blds) if (Math.abs(f.x - b.cx) < 30 * kk && f.y > b.base - 38 * kk && f.y < b.base + 8) f.y = b.base + 12;
-  for (let it = 0; it < 4; it++) for (let a1 = 0; a1 < folks.length; a1++) for (let b1 = a1 + 1; b1 < folks.length; b1++) {
-    const A = folks[a1], B = folks[b1], dx = B.x - A.x;
-    if (Math.abs(dx) < 15 && Math.abs(B.y - A.y) < 9) { const push = (15 - Math.abs(dx)) / 2 + 0.5, sg = dx >= 0 ? 1 : -1; A.x -= sg * push; B.x += sg * push; }
-  }
-  // ---- 按 y 排序后前后遮挡：建筑、空地景物、居民一起排
-  type Item = { y: number; draw: () => void };
-  const items: Item[] = [];
-  for (let row = 0; row < TOWN_ROWS; row++) {
-    for (let col = 0; col < TOWN_COLS; col++) {
-      const i = row * TOWN_COLS + col;
-      const g = tileGeom(i, gx0, PXt);
-      const open = row < rows;
-      const b = st.buildings[i];
-      if (open && b) {
-        items.push({ y: g.base, draw: () => {
-          const L = b.level;
-          const spr = sprite(`b:${b.id}:${L}:${env.season}:${env.festive}:${sceneryVersion()}`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, px * SS, (pp) => drawBuildingStatic(pp, b.id, { L, season: env.season, festive: env.festive }));
-          const k = SS / SPRITE_SCALE;
-          const tier = hasBuildingArt(b.id, L) ? buildingTier(b.id, L) : null;     // 插画自带脚下的土地和影子
-          if (!tier) { p.oval(g.cx, g.base + 2, 44 * k, 11 * k, 'rgba(120,90,50,0.16)'); p.oval(g.cx, g.base + 1, 34 * k, 7.5 * k, 'rgba(235,215,160,0.35)'); }
-          if (!tier && (b.id === 'dock' || b.id === 'temple') && L > 0) plaza(p, g.cx, g.base + 5, (b.id === 'dock' ? 34 : 38) * k, env);
-          if (app.sel.tile === i) p.oval(g.cx, g.base + 2, 40 * k, 12 * k, 'rgba(255,214,90,0.5)', GOLD.mid, 2.4);
-          blit(c, spr, g.cx, g.base, SS);
-          p.at(g.cx, g.base, SS, () => drawBuildingAnim(p, b.id, { L, season: env.season, festive: env.festive }, app.t));
-          // 等级角标：贴在屋角（左下），缺人小图标贴在右下屋角
-          const half = tier ? tier.w * 0.5 * SS * 0.86 : (L >= 5 ? 44 : L >= 3 ? 36 : 28) * SS;
-          if (L > 0) drawLevelBadge(p, g.cx - half + 3, g.base - 3, L);
-          const def = BUILDING_BY_ID[b.id];
-          if (L > 0 && def.post && !residentAt(st, b.id) && b.id !== 'house') drawNeedHand(p, g.cx + half - 2, g.base - 10, app.t);
-        } });
-      } else if (open) {
-        if (buildMode) items.push({ y: g.base, draw: () => drawPlotMarker(p, g.cx, g.base, app.t, app.sel.tile === i) });
-        else items.push({ y: g.base, draw: () => filler(app, p, g.cx, g.base, env, i, px, SS) });
+  const doorSig = doors.map((d) => `${d.i}${d.id[0]}${d.L >= 5 ? 2 : d.L >= 3 ? 1 : 0}${Math.round(d.x)}`).join(',');
+
+  const drawMap = (): void => {
+    c.save();
+    if (wide) { c.beginPath(); c.rect(view.x, view.y, view.w, view.h); c.clip(); }
+    c.translate(view.x + ox, view.y); c.scale(sc, sc);
+    const p = new Pen(c);
+    setFigurePx(px);
+    // 底图（缓存）：键里带上每座房子的档位和门的位置，建造、升级时才重画
+    const bg = sprite(`townbg:${sceneryVersion()}:${env.season}:${env.festive}:${env.moon ? 'm' : ''}:${Math.round(W)}:${Math.round(PXt)}:${Math.round(gridW)}:${doorSig}`, W, MAP_H, 0, 0, px, (pp) => drawTownBg(pp, W, MAP_H, env, PXt, gridW, doors));
+    blit(c, bg, 0, 0);
+    drawTownLive(p, W, env, app.t, gx0, PXt);
+
+    // ---- 居民：沿主街与支路走动；做工的站在自家门前；歇着的坐在井边。个头按"门高左右"。
+    const road = sampleRoad(mainRoadPts(gx0, PXt, MAP_H), 10);
+    const roadObj = makeRoad(road);
+    const present = RESIDENTS.filter((rr) => st.residents[rr.id].present);
+    const blds: { cx: number; base: number; id: string; L: number; tw: number; th: number; door: number }[] = [];
+    st.buildings.forEach((b, i) => { if (b && tileRow(i) < rows) { const g = tileGeom(i, gx0, PXt), t = hasBuildingArt(b.id, b.level) ? buildingTier(b.id, b.level) : null; blds.push({ cx: g.cx, base: g.base, id: b.id, L: b.level, tw: (t ? t.w : 70) * SS, th: (t ? t.h * t.foot[1] : 60) * SS, door: (t ? (t.door[0] - t.foot[0]) * t.w : 0) * SS }); } });
+    const wellY = WELL_Y + 10, wellX = roadXAt(road, WELL_Y);
+    const restSlots: [number, number][] = [[-32, 9], [32, 9], [-16, 19], [18, 20], [0, 26]];
+    let restN = 0;
+    const festActors = app.decor === 'spring' ? festActorWants(present.map((q) => q.id), doors, FH, wellX, wellY) : null;
+    const wants: Want[] = present.map((rr, k) => {
+      const fa = festActors?.get(rr.id);
+      if (fa) return fa;
+      const rs = st.residents[rr.id];
+      const home = rs.post && rs.post !== 'farm' ? st.buildings.findIndex((b, i) => b && b.id === rs.post && b.level > 0 && tileRow(i) < rows) : -1;
+      if (home >= 0) {
+        const d = doors.find((q) => q.i === home);
+        if (d) return { id: rr.id, role: 'work' as const, sx: d.x + (k % 2 ? 12 : -12), sy: d.y + 9, sdir: k % 2 ? -1 : 1 };
+        const g = tileGeom(home, gx0, PXt);
+        return { id: rr.id, role: 'work' as const, sx: g.cx + (k % 2 ? 24 : -24) * kk, sy: g.base + 12, sdir: k % 2 ? -1 : 1 };
+      }
+      if (rs.post === 'farm' || k % 3 === 2) { // 歇着：围着水井，各占一个座
+        const sl = restSlots[restN++ % restSlots.length];
+        return { id: rr.id, role: 'rest' as const, sx: wellX + sl[0], sy: wellY + sl[1], sdir: sl[0] > 0 ? -1 : 1 };
+      }
+      return { id: rr.id, role: 'walk' as const };
+    });
+    const sim = app.folk.step(app.dt, app.t, wants, roadObj);
+    const folks = sim.map((f) => ({ ...f }));
+    // 不被建筑挡住：落在某座建筑身后的，挪到它门前；再把挨得太近的人推开
+    for (const f of folks) for (const b of blds) if (Math.abs(f.x - b.cx) < b.tw * 0.42 && f.y > b.base - b.th * 0.5 && f.y < b.base + 6) f.y = b.base + 10;
+    for (let it = 0; it < 4; it++) for (let a1 = 0; a1 < folks.length; a1++) for (let b1 = a1 + 1; b1 < folks.length; b1++) {
+      const A = folks[a1], B = folks[b1], dx = B.x - A.x;
+      if (Math.abs(dx) < 15 && Math.abs(B.y - A.y) < 9) { const push = (15 - Math.abs(dx)) / 2 + 0.5, sg = dx >= 0 ? 1 : -1; A.x -= sg * push; B.x += sg * push; }
+    }
+    // ---- 按 y 排序后前后遮挡：建筑、院落小件、空地景物、居民一起排
+    type Item = { y: number; draw: () => void };
+    const items: Item[] = [];
+    for (let row = 0; row < TOWN_ROWS; row++) {
+      for (let col = 0; col < TOWN_COLS; col++) {
+        const i = row * TOWN_COLS + col;
+        const g = tileGeom(i, gx0, PXt);
+        const open = row < rows;
+        const b = st.buildings[i];
+        if (open && b) {
+          items.push({ y: g.base, draw: () => {
+            const L = b.level;
+            const spr = sprite(`b:${b.id}:${L}:${env.season}:${env.festive}:${sceneryVersion()}`, SPRITE_BOX.w, SPRITE_BOX.h, SPRITE_BOX.ox, SPRITE_BOX.oy, px * SS, (pp) => drawBuildingStatic(pp, b.id, { L, season: env.season, festive: env.festive }));
+            const tier = hasBuildingArt(b.id, L) ? buildingTier(b.id, L) : null;     // 插画自带脚下的土地和影子
+            if (!tier) { p.oval(g.cx, g.base + 2, 44 * kk, 11 * kk, 'rgba(120,90,50,0.16)'); p.oval(g.cx, g.base + 1, 34 * kk, 7.5 * kk, 'rgba(235,215,160,0.35)'); }
+            if (!tier && (b.id === 'dock' || b.id === 'temple') && L > 0) plaza(p, g.cx, g.base + 5, (b.id === 'dock' ? 34 : 38) * kk, env);
+            if (app.sel.tile === i) p.oval(g.cx, g.base + 3, (tier ? tier.w * 0.48 * SS : 40 * kk), (tier ? tier.w * 0.13 * SS : 12 * kk), 'rgba(255,214,90,0.45)', GOLD.mid, 2.4);
+            blit(c, spr, g.cx, g.base, SS);
+            p.at(g.cx, g.base, SS, () => drawBuildingAnim(p, b.id, { L, season: env.season, festive: env.festive }, app.t));
+            // 等级角标：贴在屋角（左下），缺人小图标贴在右下屋角
+            const half = tier ? tier.w * 0.5 * SS * 0.86 : (L >= 5 ? 44 : L >= 3 ? 36 : 28) * SS;
+            if (L > 0) drawLevelBadge(p, g.cx - half + 3, g.base - 3, L);
+            const def = BUILDING_BY_ID[b.id];
+            if (L > 0 && def.post && !residentAt(st, b.id) && b.id !== 'house') drawNeedHand(p, g.cx + half - 2, g.base - 10, app.t);
+          } });
+          const dc = yardDecor(i, b.id, hasBuildingArt(b.id, b.level) ? buildingTier(b.id, b.level) : null);
+          if (dc) items.push({ y: g.base + dc.dy, draw: () => dc.draw(app, p, g.cx, g.base, env, px, SS, i) });
+        } else if (open) {
+          if (buildMode) items.push({ y: g.base, draw: () => drawPlotMarker(p, g.cx, g.base, app.t, app.sel.tile === i) });
+          else items.push({ y: g.base, draw: () => filler(app, p, g.cx, g.base, env, i, px, SS) });
+        }
       }
     }
-  }
-  for (const f of folks) items.push({ y: f.y, draw: () => { drawFigure(p, f.id, f.x, f.y, FH, { pose: f.pose, t: app.t, dir: f.dir, facing: f.facing, expr: 'calm', seed: f.id.length * 1.7 + f.id.charCodeAt(0), step: f.odo }); if (f.bubble) drawBubble(p, f.x, f.y - FH - 4, f.bubble.text); } });
-  items.sort((a, b) => a.y - b.y);
-  for (const it of items) it.draw();
-  festivalLayer(app, p, { W, H: MAP_H, kk, blds, road, wellX, wellY, TOPY: TOP }, px);
-  // 未开放的行：云雾锁住
-  if (rows < TOWN_ROWS) {
-    const y0 = TOP + rows * PY - 6;
-    drawLockedFog(p, W, y0, MAP_H, app.t);
-    drawPlaque(p, W / 2, y0 + 30, rows >= 1 ? `第${rows - 1 + 1 + 1}章之后再开辟` : '尚未开辟');
-  }
-  // 选中建筑的名牌
-  if (app.sel.tile >= 0 && st.buildings[app.sel.tile] && tileRow(app.sel.tile) < rows) {
-    const i = app.sel.tile, b = st.buildings[i]!, g = tileGeom(i, gx0, PXt);
-    drawPlaque(p, g.cx, g.base - 96 * SS - 8, `${BUILDING_BY_ID[b.id].name}${b.level ? ' · ' + b.level + '级' : ' · 废墟'}`);
-  }
-  c.restore();
-  setFigurePx(app.scale * app.dpr);
+    for (const f of folks) items.push({ y: f.y, draw: () => { drawFigure(p, f.id, f.x, f.y, FH, { pose: f.pose, t: app.t, dir: f.dir, facing: f.facing, expr: 'calm', seed: f.id.length * 1.7 + f.id.charCodeAt(0), step: f.odo }); if (f.bubble) drawBubble(p, f.x, f.y - FH - 4, f.bubble.text); festProp(app, p, f); } });
+    items.sort((a, b) => a.y - b.y);
+    for (const it of items) it.draw();
+    drawAdjacencyLinks(app, p, st, gx0, PXt, rows);
+    festivalLayer(app, p, { W, H: MAP_H, kk, blds, road, wellX, wellY, doors }, px);
+    // 未开放的行：云雾锁住
+    if (rows < TOWN_ROWS) {
+      const y0 = fogY(rows);
+      drawLockedFog(p, W, y0, MAP_H, app.t);
+      drawPlaque(p, W / 2, y0 + 34, rows >= 1 ? `第${rows - 1 + 1 + 1}章之后再开辟` : '尚未开辟');
+    }
+    // 选中建筑的名牌
+    if (app.sel.tile >= 0 && st.buildings[app.sel.tile] && tileRow(app.sel.tile) < rows) {
+      const i = app.sel.tile, b = st.buildings[i]!, g = tileGeom(i, gx0, PXt), t = hasBuildingArt(b.id, b.level) ? buildingTier(b.id, b.level) : null;
+      drawPlaque(p, g.cx, g.base - (t ? t.h * t.foot[1] : 96) * SS - 8, `${BUILDING_BY_ID[b.id].name}${b.level ? ' · ' + b.level + '级' : ' · 废墟'}`);
+    }
+    c.restore();
+    setFigurePx(app.scale * app.dpr);
 
-  // ---- 点击居民：认出是谁、打开详情（先于地块判定）
-  for (const f of [...folks].sort((a, b) => b.y - a.y)) {
-    const nm = RESIDENTS.find((q) => q.id === f.id)!.name;
-    if (ui.hit('folk:' + f.id, nm, sx(f.x - FH * 0.35), sy(f.y - FH - 2), FH * 0.7 * sc, (FH + 6) * sc)) { app.sfx('tap'); openResident(app, f.id); }
-  }
-  // ---- 点击区（屏幕逻辑坐标）
-  for (let i = 0; i < TOWN_COLS * TOWN_ROWS; i++) {
-    const g = tileGeom(i, gx0, PXt);
-    if (g.row >= rows) continue;
-    const b = st.buildings[i];
-    const label = b ? BUILDING_BY_ID[b.id].name : '空地';
-    if (ui.hit('tile:' + i, label, sx(g.cx - PXt / 2), sy(g.base - PY + 14), PXt * sc, PY * sc)) onTile(app, i, !!b);
-  }
+    // ---- 点击居民：认出是谁、打开详情（先于地块判定）
+    for (const f of [...folks].sort((a, b) => b.y - a.y)) {
+      const nm = RESIDENTS.find((q) => q.id === f.id)!.name;
+      if (ui.hit('folk:' + f.id, nm, sx(f.x - FH * 0.35), sy(f.y - FH - 2), FH * 0.7 * sc, (FH + 6) * sc)) { app.sfx('tap'); openResident(app, f.id); }
+    }
+    // ---- 点击区（前排的先登记，叠在一起时点到前面那座）。在滚动区里，点击和拖动由 Ui 区分：移动超过 8 像素算拖动，不会点中。
+    const order = [...Array(TOWN_COLS * TOWN_ROWS).keys()].filter((i) => tileRow(i) < rows).sort((a, b) => tileGeom(b, gx0, PXt).base - tileGeom(a, gx0, PXt).base);
+    for (const i of order) {
+      const g = tileGeom(i, gx0, PXt), b = st.buildings[i];
+      const t = b && hasBuildingArt(b.id, b.level) ? buildingTier(b.id, b.level) : null;
+      const hw = (t ? t.w * 0.42 : 38) * SS / 0.86 * 0.86, hh = (t ? t.h * t.foot[1] : 70) * SS;
+      const label = b ? BUILDING_BY_ID[b.id].name : '空地';
+      if (ui.hit('tile:' + i, label, sx(g.cx - hw), sy(g.base - hh * 0.9), hw * 2 * sc, (hh * 0.9 + 10) * sc)) onTile(app, i, !!b);
+    }
+  };
+  if (wide) drawMap();
+  else ui.scrollArea('townmap', view.x, view.y, view.w, view.h, MAP_H, drawMap);
   // ---- 地图上的控件
   if (drawBuildButton(app, ui, view.x + view.w - sideW - 58, view.y + 8, buildMode)) { app.buildMode = !app.buildMode; app.sfx('tap'); }
   // ---- 下方/侧边面板
   if (wide) drawSidePanel(app, ui, { x: r.x + r.w - sideW, y: r.y, w: sideW, h: r.h });
   else drawSidePanel(app, ui, { x: r.x, y: view.y + view.h, w: r.w, h: r.h - view.h });
-  void ui; void C; void setLW;
+  void C; void setLW;
+}
+
+/** 院落小件：菜畦、矮篱、草垛、竹丛、碎石——让房子脚下和邻地有过渡。每座房子按编号与类型定一种。 */
+function yardDecor(i: number, id: string, tier: { w: number } | null): { dy: number; draw: (app: App, p: Pen, cx: number, base: number, env: Env, px: number, SS: number, i: number) => void } | null {
+  if (id === 'dock' || id === 'canal' || id === 'weir') return null;
+  const kind = (i * 3 + id.length) % 6, side = (i + id.length) % 2 ? 1 : -1, w = (tier ? tier.w : 70);
+  if (kind === 5) return null;
+  return {
+    dy: kind === 1 ? 14 : 2,
+    draw: (app, p, cx, base, env, px, SS, ii) => {
+      const x = cx + side * (w * 0.5 + 6) * SS * 0.9;
+      if (kind === 0) filler(app, p, x, base + 7, env, ii, px, SS, 0, 0.62);                       // 菜畦
+      else if (kind === 1) { p.withInk(0.55, () => fenceRun(p, cx - w * 0.3 * SS + side * 6, base + 14, w * 0.5 * SS, env)); }   // 前面一段矮篱
+      else if (kind === 2) { filler(app, p, x, base + 6, env, ii, px, SS, 4, 0.5); }               // 草垛
+      else if (kind === 3) { drawProp(p, 'bamboo', env, x, base + 4, 0.62); }                      // 竹丛
+      else { drawProp(p, 'camphor', env, x + side * 4, base + 3, 0.52); }                           // 一株树
+    },
+  };
+}
+/** 相邻加成：选中的建筑和它真正有加成的邻居之间连一条金色的虚线，没选时只有很淡的一丝 */
+function drawAdjacencyLinks(app: App, p: Pen, st: GameState, gx0: number, PXt: number, rows: number): void {
+  const c = p.c, t = app.t;
+  for (let i = 0; i < TOWN_COLS * TOWN_ROWS; i++) {
+    const b = st.buildings[i];
+    if (!b || b.level <= 0 || tileRow(i) >= rows) continue;
+    for (const j of neighbors(i)) {
+      if (j < i) continue;
+      const o = st.buildings[j];
+      if (!o || o.level <= 0 || tileRow(j) >= rows) continue;
+      if (!ADJACENCY.some((a) => (a.a === b.id && a.b === o.id) || (a.b === b.id && a.a === o.id))) continue;
+      const sel = app.sel.tile === i || app.sel.tile === j;
+      if (!sel && !app.buildMode) { /* 没选中时也留一丝淡线，让人知道这两座是挨着有好处的 */ }
+      const A = tileGeom(i, gx0, PXt), B = tileGeom(j, gx0, PXt), ya = A.base - 18, yb = B.base - 18;
+      c.save(); c.lineCap = 'round'; c.setLineDash([5, 5]); c.lineDashOffset = -t * 8;
+      c.strokeStyle = `rgba(255,214,90,${sel ? 0.95 : 0.34})`; c.lineWidth = sel ? 3 : 1.8;
+      c.beginPath(); c.moveTo(A.cx, ya); c.quadraticCurveTo((A.cx + B.cx) / 2, Math.min(ya, yb) - 10, B.cx, yb); c.stroke(); c.setLineDash([]);
+      c.restore();
+      if (sel) { const mx = (A.cx + B.cx) / 2, my = Math.min(ya, yb) - 5; p.circle(mx, my, 6, p.vgrad(my - 6, 12, '#fff0a8', GOLD.mid), INK, 1.4); p.seg(mx - 2.6, my, mx + 2.6, my, INK, 1.4); p.seg(mx, my - 2.6, mx, my + 2.6, INK, 1.4); }
+    }
+  }
 }
 
 /** 空地上的景（菜畦、竹林、水塘、晒谷场……）：缓存成精灵图，运行时整体微摆。 */
-function filler(app: App, p: Pen, x: number, y: number, env: Env, i: number, px: number, SS: number): void {
+function filler(app: App, p: Pen, x: number, y: number, env: Env, i: number, px: number, SS: number, forceKind?: number, kscale = 1): void {
   const ORDER = [5, 0, 2, 6, 1, 4, 3, 0, 5, 2, 6, 4, 1, 5, 0, 3, 6, 2, 5, 1, 4, 0, 6, 2, 5, 3, 1, 6, 0, 4];
-  const kind = ORDER[i % ORDER.length] % FILLER_KINDS;
-  const k = SS / SPRITE_SCALE * (kind === 3 ? 0.7 : kind === 1 ? 0.8 : 0.9);
+  const kind = forceKind ?? ORDER[i % ORDER.length] % FILLER_KINDS;
+  const k = SS / 0.64 * 1.15 * kscale * (kind === 3 ? 0.7 : kind === 1 ? 0.8 : 0.9);
   const spr = sprite(`fill:${sceneryVersion()}:${kind}:${env.season}:${env.festive}:${env.moon ? 'm' : ''}:${i % 4}`, FILLER_BOX.w, FILLER_BOX.h, FILLER_BOX.ox, FILLER_BOX.oy, px * k, (pp) => drawFiller(pp, kind, env, i % 4));
   const sway = kind === 5 || kind === 6 || kind === 1 ? Math.sin(app.t * 1.1 + i) * 0.016 : 0;
   const c = p.c; if (sway) { c.save(); c.translate(x, y); c.rotate(sway); c.translate(-x, -y); }

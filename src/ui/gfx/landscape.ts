@@ -158,9 +158,9 @@ export function cobble(p: Pen, x: number, y: number, w: number, h: number, e: En
     }
   }
 }
-export interface RoadDef { pts: [number, number][]; width: number; seed: number }
+export interface RoadDef0 { pts: [number, number][]; width: number; seed: number }
 /** 一组路一起画：先统一描边，再统一铺路面，路与路相接处没有断节。 */
-export function roadSet(p: Pen, roads: RoadDef[], e: Env): void {
+export function roadSet(p: Pen, roads: RoadDef0[], e: Env): void {
   const se = pal(e);
   const base = e.festive || e.moon ? se.path : e.season === 3 ? '#eceae4' : se.path;
   const sms = roads.map((r) => smooth(r.pts));
