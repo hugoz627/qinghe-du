@@ -1,0 +1,1373 @@
+{
+  "version": 1,
+  "buildings": {
+    "brewery": {
+      "tiers": [
+        {
+          "file": "building/brewery-1.png",
+          "w": 83.1,
+          "h": 68.4,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.31,
+            0.68,
+            0.23
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/brewery-2.png",
+          "w": 87.1,
+          "h": 94.9,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.47,
+            0.74,
+            0.25
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/brewery-3.png",
+          "w": 120,
+          "h": 123.2,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.27,
+            0.8,
+            0.27
+          ],
+          "couplets": true
+        }
+      ]
+    },
+    "house": {
+      "tiers": [
+        {
+          "file": "building/house-1.png",
+          "w": 104.8,
+          "h": 78.8,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.31,
+            0.68,
+            0.28
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/house-2.png",
+          "w": 116.5,
+          "h": 97,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.24,
+            0.76,
+            0.26
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/house-3.png",
+          "w": 120,
+          "h": 115.1,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.32,
+            0.83,
+            0.18
+          ],
+          "couplets": true
+        }
+      ]
+    },
+    "apothecary": {
+      "tiers": [
+        {
+          "file": "building/apothecary-1.png",
+          "w": 98.3,
+          "h": 75,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.38,
+            0.72,
+            0.33
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/apothecary-2.png",
+          "w": 104.1,
+          "h": 81.1,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.27,
+            0.75,
+            0.32
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/apothecary-3.png",
+          "w": 120,
+          "h": 118,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.28,
+            0.83,
+            0.15
+          ],
+          "couplets": true
+        }
+      ]
+    },
+    "canal": {
+      "tiers": [
+        {
+          "file": "building/canal-1.png",
+          "w": 62,
+          "h": 48.8,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.58,
+            0.58,
+            0.28
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/canal-2.png",
+          "w": 68.2,
+          "h": 60.1,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.5,
+            0.62,
+            0.2
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/canal-3.png",
+          "w": 112,
+          "h": 91.5,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.72,
+            0.67,
+            0.15
+          ],
+          "couplets": true
+        }
+      ]
+    },
+    "dock": {
+      "tiers": [
+        {
+          "file": "building/dock-1.png",
+          "w": 78.6,
+          "h": 37.5,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.52,
+            0.55,
+            0.17
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/dock-2.png",
+          "w": 100.2,
+          "h": 65.3,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.41,
+            0.58,
+            0.25
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/dock-3.png",
+          "w": 120,
+          "h": 91.6,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.44,
+            0.6,
+            0.12
+          ],
+          "couplets": true
+        }
+      ]
+    },
+    "granary": {
+      "tiers": [
+        {
+          "file": "building/granary-1.png",
+          "w": 99.3,
+          "h": 82.4,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.32,
+            0.52,
+            0.17
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/granary-2.png",
+          "w": 98.5,
+          "h": 86,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.29,
+            0.55,
+            0.17
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/granary-3.png",
+          "w": 120,
+          "h": 109,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.39,
+            0.72,
+            0.15
+          ],
+          "couplets": true
+        }
+      ]
+    },
+    "loom": {
+      "tiers": [
+        {
+          "file": "building/loom-1.png",
+          "w": 103.8,
+          "h": 77,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.4,
+            0.7,
+            0.28
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/loom-2.png",
+          "w": 109.1,
+          "h": 83.1,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.25,
+            0.74,
+            0.33
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/loom-3.png",
+          "w": 120,
+          "h": 110.7,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.5,
+            0.8,
+            0.2
+          ],
+          "couplets": true
+        }
+      ]
+    },
+    "market": {
+      "tiers": [
+        {
+          "file": "building/market-1.png",
+          "w": 81.2,
+          "h": 57.8,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.49,
+            0.7,
+            0.28
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/market-2.png",
+          "w": 83.7,
+          "h": 64.4,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.5,
+            0.68,
+            0.26
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/market-3.png",
+          "w": 120,
+          "h": 88.5,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.44,
+            0.72,
+            0.22
+          ],
+          "couplets": true
+        }
+      ]
+    },
+    "mill": {
+      "tiers": [
+        {
+          "file": "building/mill-1.png",
+          "w": 77.8,
+          "h": 53.6,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.33,
+            0.68,
+            0.27
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/mill-2.png",
+          "w": 78.2,
+          "h": 61.1,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.26,
+            0.75,
+            0.32
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/mill-3.png",
+          "w": 120,
+          "h": 90.1,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.61,
+            0.84,
+            0.19
+          ],
+          "couplets": true
+        }
+      ]
+    },
+    "school": {
+      "tiers": [
+        {
+          "file": "building/school-1.png",
+          "w": 58.6,
+          "h": 42.2,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.4,
+            0.74,
+            0.2
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/school-2.png",
+          "w": 67.3,
+          "h": 45.2,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.43,
+            0.79,
+            0.23
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/school-3.png",
+          "w": 96,
+          "h": 69,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.3,
+            0.84,
+            0.12
+          ],
+          "couplets": true
+        }
+      ]
+    },
+    "shed": {
+      "tiers": [
+        {
+          "file": "building/shed-1.png",
+          "w": 86.3,
+          "h": 54.6,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.5,
+            0.68,
+            0.3
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/shed-2.png",
+          "w": 94.7,
+          "h": 67.6,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.33,
+            0.72,
+            0.28
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/shed-3.png",
+          "w": 120,
+          "h": 95.7,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.4,
+            0.8,
+            0.2
+          ],
+          "couplets": true
+        }
+      ]
+    },
+    "teahouse": {
+      "tiers": [
+        {
+          "file": "building/teahouse-1.png",
+          "w": 104.7,
+          "h": 70.4,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.36,
+            0.63,
+            0.27
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/teahouse-2.png",
+          "w": 107.4,
+          "h": 78.2,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.58,
+            0.6,
+            0.2
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/teahouse-3.png",
+          "w": 120,
+          "h": 112,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.41,
+            0.7,
+            0.15
+          ],
+          "couplets": true
+        }
+      ]
+    },
+    "temple": {
+      "tiers": [
+        {
+          "file": "building/temple-1.png",
+          "w": 91.2,
+          "h": 66.6,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.38,
+            0.68,
+            0.25
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/temple-2.png",
+          "w": 101.9,
+          "h": 78.3,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.39,
+            0.64,
+            0.2
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/temple-3.png",
+          "w": 120,
+          "h": 104.6,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.47,
+            0.65,
+            0.2
+          ],
+          "couplets": true
+        }
+      ]
+    },
+    "weir": {
+      "tiers": [
+        {
+          "file": "building/weir-1.png",
+          "w": 97.4,
+          "h": 48.4,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.56,
+            0.31,
+            0.1
+          ],
+          "couplets": false
+        },
+        {
+          "file": "building/weir-2.png",
+          "w": 109.2,
+          "h": 74.1,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.5,
+            0.42,
+            0.15
+          ],
+          "couplets": true
+        },
+        {
+          "file": "building/weir-3.png",
+          "w": 112,
+          "h": 100.2,
+          "foot": [
+            0.5,
+            0.9
+          ],
+          "door": [
+            0.47,
+            0.52,
+            0.1
+          ],
+          "couplets": true
+        }
+      ]
+    }
+  },
+  "props": {
+    "base": {
+      "camphor": {
+        "file": "prop/base-camphor.png",
+        "w": 50.9,
+        "h": 66,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "willow": {
+        "file": "prop/base-willow.png",
+        "w": 46.4,
+        "h": 72,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "pine": {
+        "file": "prop/base-pine.png",
+        "w": 43.6,
+        "h": 62,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "plum": {
+        "file": "prop/base-plum.png",
+        "w": 43.5,
+        "h": 60,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "bamboo": {
+        "file": "prop/base-bamboo.png",
+        "w": 32.9,
+        "h": 70,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "haystack": {
+        "file": "prop/base-haystack.png",
+        "w": 24.4,
+        "h": 36,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "well": {
+        "file": "prop/base-well.png",
+        "w": 27.1,
+        "h": 40,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      }
+    },
+    "autumn": {
+      "camphor": {
+        "file": "prop/autumn-camphor.png",
+        "w": 89.5,
+        "h": 66,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "willow": {
+        "file": "prop/autumn-willow.png",
+        "w": 3.2,
+        "h": 72,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "pine": {
+        "file": "prop/autumn-pine.png",
+        "w": 41.3,
+        "h": 62,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "plum": {
+        "file": "prop/autumn-plum.png",
+        "w": 41.3,
+        "h": 60,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "bamboo": {
+        "file": "prop/autumn-bamboo.png",
+        "w": 31.3,
+        "h": 70,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "haystack": {
+        "file": "prop/autumn-haystack.png",
+        "w": 23.8,
+        "h": 36,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "well": {
+        "file": "prop/autumn-well.png",
+        "w": 26.8,
+        "h": 40,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      }
+    },
+    "winter": {
+      "camphor": {
+        "file": "prop/winter-camphor.png",
+        "w": 50.8,
+        "h": 66,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "willow": {
+        "file": "prop/winter-willow.png",
+        "w": 46.9,
+        "h": 72,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "pine": {
+        "file": "prop/winter-pine.png",
+        "w": 44.3,
+        "h": 62,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "plum": {
+        "file": "prop/winter-plum.png",
+        "w": 41.5,
+        "h": 60,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "bamboo": {
+        "file": "prop/winter-bamboo.png",
+        "w": 33.2,
+        "h": 70,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "haystack": {
+        "file": "prop/winter-haystack.png",
+        "w": 23.4,
+        "h": 36,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      },
+      "well": {
+        "file": "prop/winter-well.png",
+        "w": 27,
+        "h": 40,
+        "foot": [
+          0.5,
+          0.86
+        ]
+      }
+    }
+  },
+  "bg": {
+    "brewery": "bg/brewery.jpg",
+    "dock": "bg/dock.jpg",
+    "field": "bg/field.jpg",
+    "title": "bg/title.jpg",
+    "apothecary": "bg/apothecary.jpg",
+    "granary": "bg/granary.jpg",
+    "house": "bg/house.jpg",
+    "loom": "bg/loom.jpg",
+    "market": "bg/market.jpg",
+    "mill": "bg/mill.jpg",
+    "school": "bg/school.jpg",
+    "shed": "bg/shed.jpg",
+    "street": "bg/street.jpg",
+    "teahouse": "bg/teahouse.jpg",
+    "temple": "bg/temple.jpg"
+  },
+  "ground": {
+    "grass": "ground/grass.jpg",
+    "road": "ground/road.jpg",
+    "water": "ground/water.jpg",
+    "stone": "ground/stone.jpg"
+  },
+  "crops": {
+    "ai": [
+      {
+        "file": "crop/ai-0.png",
+        "w": 4.6,
+        "h": 5.1,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/ai-1.png",
+        "w": 15.3,
+        "h": 18,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/ai-2.png",
+        "w": 32.1,
+        "h": 30.6,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/ai-3.png",
+        "w": 41.5,
+        "h": 44,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      }
+    ],
+    "cha": [
+      {
+        "file": "crop/cha-0.png",
+        "w": 15.1,
+        "h": 14.5,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/cha-1.png",
+        "w": 29,
+        "h": 25.2,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/cha-2.png",
+        "w": 40.9,
+        "h": 36,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/cha-3.png",
+        "w": 48.2,
+        "h": 44,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      }
+    ],
+    "dao": [
+      {
+        "file": "crop/dao-0.png",
+        "w": 11.1,
+        "h": 16.3,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/dao-1.png",
+        "w": 23.6,
+        "h": 25.8,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/dao-2.png",
+        "w": 29.3,
+        "h": 39.9,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/dao-3.png",
+        "w": 36.5,
+        "h": 44,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      }
+    ],
+    "dou": [
+      {
+        "file": "crop/dou-0.png",
+        "w": 20.1,
+        "h": 16.2,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/dou-1.png",
+        "w": 32.2,
+        "h": 30.5,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/dou-2.png",
+        "w": 38.7,
+        "h": 42.7,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/dou-3.png",
+        "w": 38.4,
+        "h": 44,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      }
+    ],
+    "gua": [
+      {
+        "file": "crop/gua-0.png",
+        "w": 21.2,
+        "h": 16.5,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/gua-1.png",
+        "w": 29.5,
+        "h": 22.7,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/gua-2.png",
+        "w": 43.8,
+        "h": 33.6,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/gua-3.png",
+        "w": 50.8,
+        "h": 44,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      }
+    ],
+    "ma": [
+      {
+        "file": "crop/ma-0.png",
+        "w": 11.7,
+        "h": 8.6,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/ma-1.png",
+        "w": 18.4,
+        "h": 19.1,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/ma-2.png",
+        "w": 23.5,
+        "h": 34.9,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/ma-3.png",
+        "w": 27.9,
+        "h": 44,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      }
+    ],
+    "mai": [
+      {
+        "file": "crop/mai-0.png",
+        "w": 17.8,
+        "h": 17.6,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/mai-1.png",
+        "w": 30,
+        "h": 27.7,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/mai-2.png",
+        "w": 29.2,
+        "h": 40.7,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/mai-3.png",
+        "w": 32.7,
+        "h": 44,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      }
+    ],
+    "cai": [
+      {
+        "file": "crop/cai-0.png",
+        "w": 17.8,
+        "h": 14.3,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/cai-1.png",
+        "w": 26.3,
+        "h": 22.1,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/cai-2.png",
+        "w": 38.6,
+        "h": 33.4,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/cai-3.png",
+        "w": 45.6,
+        "h": 44,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      }
+    ],
+    "luo": [
+      {
+        "file": "crop/luo-0.png",
+        "w": 14.2,
+        "h": 10.4,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/luo-1.png",
+        "w": 29.8,
+        "h": 22.9,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/luo-2.png",
+        "w": 43.3,
+        "h": 35.5,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/luo-3.png",
+        "w": 46,
+        "h": 44,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      }
+    ],
+    "su": [
+      {
+        "file": "crop/su-0.png",
+        "w": 14.1,
+        "h": 14.6,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/su-1.png",
+        "w": 27,
+        "h": 29,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/su-2.png",
+        "w": 33.4,
+        "h": 44,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      },
+      {
+        "file": "crop/su-3.png",
+        "w": 41.3,
+        "h": 43.9,
+        "foot": [
+          0.5,
+          0.96
+        ]
+      }
+    ]
+  },
+  "soil": {
+    "dry": "soil/dry.jpg",
+    "wet": "soil/wet.jpg",
+    "fert": "soil/fert.jpg",
+    "wild": "soil/wild.jpg"
+  },
+  "fest": {
+    "lantern": {
+      "file": "fest/lantern.png",
+      "w": 14.2,
+      "h": 26,
+      "foot": [
+        0.5,
+        0.02
+      ]
+    },
+    "string": {
+      "file": "fest/string.png",
+      "w": 15,
+      "h": 44,
+      "foot": [
+        0.5,
+        0.02
+      ]
+    },
+    "couplet": {
+      "file": "fest/couplet.png",
+      "w": 17.5,
+      "h": 40,
+      "foot": [
+        0.5,
+        0.02
+      ]
+    },
+    "cracker": {
+      "file": "fest/cracker.png",
+      "w": 8.3,
+      "h": 30,
+      "foot": [
+        0.5,
+        0.02
+      ]
+    },
+    "window": {
+      "file": "fest/window.png",
+      "w": 17.6,
+      "h": 18,
+      "foot": [
+        0.5,
+        0.5
+      ]
+    },
+    "mugwort": {
+      "file": "fest/mugwort.png",
+      "w": 15.8,
+      "h": 26,
+      "foot": [
+        0.5,
+        0.98
+      ]
+    },
+    "kite": {
+      "file": "fest/kite.png",
+      "w": 21.2,
+      "h": 34,
+      "foot": [
+        0.5,
+        0.5
+      ]
+    },
+    "mooncake": {
+      "file": "fest/mooncake.png",
+      "w": 12,
+      "h": 16,
+      "foot": [
+        0.5,
+        0.8
+      ]
+    }
+  }
+}

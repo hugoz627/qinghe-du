@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "people": {
+    "ashi": {
+      "full": "ashi/full.png",
+      "bust": "ashi/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ],
+      "map": {
+        "idle": [
+          "ashi/map-idle.png"
+        ],
+        "walk": [
+          "ashi/map-walk-1.png",
+          "ashi/map-walk-2.png"
+        ],
+        "work": [
+          "ashi/map-work.png"
+        ],
+        "rest": [
+          "ashi/map-rest.png"
+        ]
+      },
+      "mapScale": 1.012
+    },
+    "liu": {
+      "full": "liu/full.png",
+      "bust": "liu/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ],
+      "map": {
+        "idle": [
+          "liu/map-idle.png"
+        ],
+        "walk": [
+          "liu/map-walk-1.png",
+          "liu/map-walk-2.png"
+        ],
+        "work": [
+          "liu/map-work.png"
+        ],
+        "rest": [
+          "liu/map-rest.png"
+        ]
+      },
+      "mapScale": 1.01
+    },
+    "lugui": {
+      "full": "lugui/full.png",
+      "bust": "lugui/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ],
+      "map": {
+        "idle": [
+          "lugui/map-idle.png"
+        ],
+        "walk": [
+          "lugui/map-walk-1.png",
+          "lugui/map-walk-2.png"
+        ],
+        "work": [
+          "lugui/map-work.png"
+        ],
+        "rest": [
+          "lugui/map-rest.png"
+        ]
+      },
+      "mapScale": 1.086
+    },
+    "qin": {
+      "full": "qin/full.png",
+      "bust": "qin/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ],
+      "map": {
+        "idle": [
+          "qin/map-idle.png"
+        ],
+        "walk": [
+          "qin/map-walk-1.png",
+          "qin/map-walk-2.png"
+        ],
+        "work": [
+          "qin/map-work.png"
+        ],
+        "rest": [
+          "qin/map-rest.png"
+        ]
+      },
+      "mapScale": 1.02
+    },
+    "tianbo": {
+      "full": "tianbo/full.png",
+      "bust": "tianbo/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ],
+      "map": {
+        "idle": [
+          "tianbo/map-idle.png"
+        ],
+        "walk": [
+          "tianbo/map-walk-1.png",
+          "tianbo/map-walk-2.png"
+        ],
+        "work": [
+          "tianbo/map-work.png"
+        ],
+        "rest": [
+          "tianbo/map-rest.png"
+        ]
+      },
+      "mapScale": 1.008
+    },
+    "hantie": {
+      "full": "hantie/full.png",
+      "bust": "hantie/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ],
+      "map": {
+        "idle": [
+          "hantie/map-idle.png"
+        ],
+        "walk": [
+          "hantie/map-walk-1.png",
+          "hantie/map-walk-2.png"
+        ],
+        "work": [
+          "hantie/map-work.png"
+        ],
+        "rest": [
+          "hantie/map-rest.png"
+        ]
+      },
+      "mapScale": 1.032
+    },
+    "guanshi": {
+      "full": "guanshi/full.png",
+      "bust": "guanshi/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ],
+      "map": {
+        "idle": [
+          "guanshi/map-idle.png"
+        ],
+        "walk": [
+          "guanshi/map-walk-1.png",
+          "guanshi/map-walk-2.png"
+        ],
+        "work": [
+          "guanshi/map-work.png"
+        ],
+        "rest": [
+          "guanshi/map-rest.png"
+        ]
+      },
+      "mapScale": 1.028
+    },
+    "shen": {
+      "full": "shen/full.png",
+      "bust": "shen/bust.png",
+      "faces": "right",
+      "foot": [
+        0.5,
+        0.985
+      ],
+      "map": {
+        "idle": [
+          "shen/map-idle.png"
+        ],
+        "walk": [
+          "shen/map-walk-1.png",
+          "shen/map-walk-2.png"
+        ],
+        "work": [
+          "shen/map-work.png"
+        ],
+        "rest": [
+          "shen/map-rest.png"
+        ]
+      },
+      "mapScale": 1.017
+    }
+  }
+}

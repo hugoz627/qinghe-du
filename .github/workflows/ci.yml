@@ -1,0 +1,46 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # 检出 PR 分支本身，而不是 GitHub 临时合成的 merge 提交（其提交者邮箱是账号主邮箱）
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: 类型检查（核心无 DOM / 整体）
+        run: npm run typecheck
+      - name: 单元测试、数值模拟、存档、体验隔离、农历、微信冒烟
+        run: npm test
+      - name: 构建（网页 + 单文件离线版 + 微信小游戏）
+        run: npm run build
+      - name: 安装浏览器
+        run: npx playwright install --with-deps chromium
+      - name: 网页端到端
+        run: npm run test:e2e
+      - name: 扫描密钥、真实 appid、本机路径、提交身份
+        run: npm run scan
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qinghe-du-build
+          path: |
+            dist/qinghe-du-offline.html
+            dist/wechat
+            test-results
+          if-no-files-found: ignore
