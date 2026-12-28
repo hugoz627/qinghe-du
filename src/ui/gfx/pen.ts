@@ -38,7 +38,7 @@ export function soft(col: string): string {
 function flatten(cols: string[]): string[] {
   if (STYLE !== 'water' || cols.length < 2) return cols.map(soft);
   const ps = cols.map(parseCol);
-  if (ps.some((x) => !x)) return cols.map(soft);
+  if (ps.some((x) => !x) || ps.some((x) => x![3] < 0.99)) return cols.map(soft);   // 带透明度的渐变（光晕、渐隐）不向平均色靠，否则边缘会出现一圈硬边
   const n = ps.length, avg = [0, 1, 2, 3].map((k) => ps.reduce((t, x) => t + x![k], 0) / n);
   return ps.map((x) => soft(`rgba(${[0, 1, 2].map((k) => Math.round(x![k] * 0.6 + avg[k] * 0.4)).join(',')},${x![3] * 0.6 + avg[3] * 0.4})`));
 }

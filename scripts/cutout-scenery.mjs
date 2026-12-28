@@ -25,10 +25,7 @@ const WIDEST = 120;
 /** 个别建筑的最宽一档要小一点（学堂三档带大樟树，别压住邻居；水渠、堤堰带大片水面） */
 const WIDEST_OF = { school: 96, canal: 112, weir: 112 };
 /** 门的位置 [门中心 x 比例, 门底 y 比例, 门高比例]（对各档裁出的外框而言，目测）。没写的用默认。 */
-const DOORS = {
-  house: [[0.27, 0.87, 0.38], [0.22, 0.88, 0.37], [0.30, 0.84, 0.22]],
-  brewery: [[0.30, 0.86, 0.36], [0.26, 0.88, 0.36], [0.23, 0.86, 0.34]],
-};
+const DOORS = JSON.parse(readFileSync(join(root, 'art', 'scenery', 'doors.json'), 'utf8'));   // 逐张标定的门位置，见该文件
 const want = (name) => !only.length || only.some((p) => name.startsWith(p));
 const shortName = (f) => basename(f, extname(f));
 const crop = (rgba, W, bb) => { const w = bb.x1 - bb.x0 + 1, h = bb.y1 - bb.y0 + 1, buf = Buffer.alloc(w * h * 4); for (let y = 0; y < h; y++) rgba.copy(buf, y * w * 4, ((bb.y0 + y) * W + bb.x0) * 4, ((bb.y0 + y) * W + bb.x0 + w) * 4); return { buf, w, h }; };
@@ -48,7 +45,7 @@ for (const f of readdirSync(srcDir).filter((x) => /\.(jpe?g|png)$/i.test(x))) {
       const p = parts[i], file = `building/${id}-${i + 1}.png`;
       // 画布下方留一点边，让脚下的土地渲染得到
       await sharp(p.buf, { raw: { width: p.w, height: p.h, channels: 4 } }).resize(Math.min(p.w, 420), null, { kernel: 'lanczos3' }).png(PNG).toFile(join(out, file));
-      tiers.push({ file, w: +(p.w * k).toFixed(1), h: +(p.h * k).toFixed(1), foot: [0.5, 0.9], door: (DOORS[id] ?? [])[i] ?? [0.3, 0.88, 0.36], ...(DOORS[id] ? { couplets: true } : {}) });
+      tiers.push({ file, w: +(p.w * k).toFixed(1), h: +(p.h * k).toFixed(1), foot: [0.5, 0.9], door: (DOORS[id] ?? [])[i] ?? [0.3, 0.88, 0.36], couplets: !!(DOORS[id] ?? [])[i] });
     }
     manifest.buildings[id] = { tiers };
     console.log(`${id}: ${parts.map((p) => `${p.w}×${p.h}`).join('  ')}  设计宽 ${tiers.map((t) => t.w).join('/')}`);

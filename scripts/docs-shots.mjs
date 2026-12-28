@@ -67,6 +67,8 @@ async function furnish(page, o = {}) {
   await skipIntro(page);
   await furnish(page, { tab: 'farm' }); await shot(page, '03-farm');
   await furnish(page, { tab: 'town' }); await shot(page, '04b-town');
+  await page.mouse.move(195, 420); await page.mouse.wheel(0, 300); await page.waitForTimeout(600); await shot(page, '33-town-scrolled');   // 地图可以上下拖动：滚到下面的几排
+  await page.mouse.wheel(0, -600); await page.waitForTimeout(300);
   await page.evaluate(() => { const a = window.__qinghe.app; a.buildMode = true; }); await page.waitForTimeout(400); await click(page, 'tile:20'); await page.waitForTimeout(500); await shot(page, '04-build');
   await page.evaluate(() => { window.__qinghe.app.popups = []; window.__qinghe.app.buildMode = false; });
   await furnish(page, { tab: 'people' }); await shot(page, '05-people');
@@ -96,6 +98,8 @@ async function furnish(page, o = {}) {
   await furnish(page, { tab: 'town', day: 90, decor: undefined });
   await page.evaluate(() => { window.__qinghe.app.decorForce = 'spring'; }); await page.waitForTimeout(900); await shot(page, '09-town-spring');
   await page.evaluate(() => { window.__qinghe.app.tab = 'farm'; }); await page.waitForTimeout(700); await shot(page, '16-farm-spring');
+  await page.evaluate(() => { const a = window.__qinghe.app; a.decorForce = 'spring'; a.openStory({ id: 'nianye_demo', title: '年夜', pages: ['除夕的钟声还没响，街上的灯笼一盏接一盏亮了起来。'], choices: [{ id: 'ok', label: '好', effects: [], result: '' }] }, () => ''); }); await page.waitForTimeout(900); await shot(page, '34-story-spring');
+  await page.evaluate(() => { window.__qinghe.app.story = null; });
   await page.evaluate(() => { window.__qinghe.app.tab = 'quest'; window.__qinghe.app.sel.questTab = 1; window.__qinghe.app.decorForce = undefined; }); await page.waitForTimeout(500); await shot(page, '07-spring-festival');
   await click(page, 'stage:spring:chunlian', true); await page.waitForTimeout(500); await shot(page, '08-couplet-quiz');
   await page.evaluate(() => { window.__qinghe.app.popups = []; window.__qinghe.app.story = null; });

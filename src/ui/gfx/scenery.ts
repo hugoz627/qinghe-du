@@ -28,15 +28,15 @@ const q8 = (v: number) => Math.max(8, Math.round(v / 8) * 8);
 // ------------------------------------------------------------------ 季节与春节的叠色
 export interface EnvLike { season: number; festive: boolean }
 /** 在 source-atop 下给已画好的图叠季节色：只改不透明的像素。 */
-function grade(c: CanvasRenderingContext2D, w: number, h: number, ox: number, oy: number, season: number, snowy: boolean, seed: number): void {
+function grade(c: CanvasRenderingContext2D, w: number, h: number, ox: number, oy: number, season: number, snowy: boolean, seed: number, festive = false): void {
   const x0 = -ox, y0 = -oy;
   c.save(); c.globalCompositeOperation = 'source-atop';
   if (season === 2) { c.fillStyle = 'rgba(226,142,60,0.16)'; c.fillRect(x0, y0, w, h); }
   else if (season === 0) { c.fillStyle = 'rgba(176,230,156,0.08)'; c.fillRect(x0, y0, w, h); }
   if (snowy) {
-    c.fillStyle = 'rgba(176,196,228,0.14)'; c.fillRect(x0, y0, w, h);                 // 冷调
+    c.fillStyle = festive ? 'rgba(176,196,228,0.05)' : 'rgba(176,196,228,0.14)'; c.fillRect(x0, y0, w, h);                 // 冷调（春节的夜只在底图和暗角里出，房子保持原色）
     const g = c.createLinearGradient(0, y0, 0, y0 + h * 0.44);                         // 屋顶、树冠上的雪：只盖上沿，瓦垄和轮廓还看得见
-    g.addColorStop(0, 'rgba(255,255,255,0.78)'); g.addColorStop(0.5, 'rgba(250,252,255,0.36)'); g.addColorStop(1, 'rgba(250,252,255,0)');
+    g.addColorStop(0, festive ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.78)'); g.addColorStop(0.5, festive ? 'rgba(250,252,255,0.18)' : 'rgba(250,252,255,0.36)'); g.addColorStop(1, 'rgba(250,252,255,0)');
     c.fillStyle = g; c.fillRect(x0, y0, w, h * 0.44);
     void seed;
     const g2 = c.createLinearGradient(0, y0 + h * 0.84, 0, y0 + h);                    // 脚下的土地盖上雪
@@ -67,24 +67,40 @@ export function buildingArtSprite(id: string, L: number, env: EnvLike, px: numbe
     const c = p.c, ox = t.w * t.foot[0], oy = t.h * t.foot[1];
     c.imageSmoothingEnabled = true; (c as unknown as { imageSmoothingQuality: string }).imageSmoothingQuality = 'high';
     c.drawImage(shrinkImage(im, t.w * px, t.h * px, newCanvas) as CanvasImageSource, -ox, -oy, t.w, t.h);
-    grade(c, t.w, t.h, ox, oy, season, snowy, t.file.length + L);
+    grade(c, t.w, t.h, ox, oy, season, snowy, t.file.length + L, env.festive);
     if (env.festive) festiveTrim(p, t, ox, oy);
   }, false);
 }
-/** 春节装饰：门两侧春联、门楣横批、屋角一对灯笼 */
+/** 春节装饰：门里透出暖光（墙面上一团暖色、门洞亮着）、门两侧的春联、门楣的横批、门口一对大红灯笼和它们的光晕、门边挂鞭炮。门的位置逐座标定过（doors.json）。 */
 function festiveTrim(p: Pen, t: TierArt, ox: number, oy: number): void {
-  const [dx, db, dh] = t.door, x = t.w * dx - ox, yb = t.h * db - oy, hh = Math.max(14, t.h * dh), dw = Math.max(5, t.w * 0.055);
-  if (t.couplets) {
-    // 春联：纸条用手绘的红纸（拉伸到门两侧），再加金色的字痕；门楣贴横批；门边挂一串鞭炮
-    for (const sx of [-1, 1]) {
-      const cx = x + sx * (dw + 3.4), top = yb - hh * 0.98;
-      if (!drawFestBox(p, 'couplet', cx, top, 9.6, hh * 0.86)) p.rect(cx - 2.4, top, 4.8, hh * 0.86, 0.8, '#d8402c', INK, 0.9);
-      for (let k = 0; k < 3; k++) p.seg(cx, top + 5 + k * hh * 0.22, cx, top + 7.4 + k * hh * 0.22, '#ffd27a', 1.3);
-    }
-    p.rect(x - dw - 1, yb - hh - 5.6, dw * 2 + 2, 4.6, 0.8, '#d8402c', INK, 0.9); p.circle(x, yb - hh - 3.3, 1.2, '#ffd27a');
-    drawFest(p, 'cracker', x + dw + 15, yb - hh * 0.96, 0.62);
+  const c = p.c, [dx, db, dh] = t.door, x = t.w * dx - ox, yb = t.h * db - oy, hh = Math.max(14, t.h * dh), dw = Math.max(5, t.w * 0.055);
+  // 暖光：以门为中心，照亮周围的墙面（只落在房子的像素上）
+  c.save(); c.globalCompositeOperation = 'source-atop';
+  const R = Math.max(t.w, t.h) * 0.26, g = c.createRadialGradient(x, yb - hh * 0.45, 0, x, yb - hh * 0.45, R);
+  g.addColorStop(0, 'rgba(255,206,118,0.22)'); g.addColorStop(0.5, 'rgba(255,186,96,0.06)'); g.addColorStop(1, 'rgba(255,170,70,0)');
+  c.fillStyle = g; c.fillRect(-ox, -oy, t.w, t.h);
+  // 门洞亮着：金黄的一道光
+  const dg = c.createLinearGradient(0, yb - hh, 0, yb); dg.addColorStop(0, 'rgba(255,230,150,0.92)'); dg.addColorStop(1, 'rgba(255,160,60,0.9)');
+  c.fillStyle = dg; c.fillRect(x - dw * 0.95, yb - hh, dw * 1.9, hh);
+  c.restore();
+  // 春联：手绘的红纸（拉伸到门两侧），再加金色的字痕；门楣贴横批
+  const cw = Math.max(5.4, t.w * 0.058), ch = Math.min(hh * 1.05, t.h * 0.3);
+  for (const sx of [-1, 1]) {
+    const cx = x + sx * (dw + cw * 0.9), top = yb - ch * 0.98;
+    if (!drawFestBox(p, 'couplet', cx - cw / 2, top, cw, ch)) p.rect(cx - cw / 2, top, cw, ch, 0.8, '#d8402c', INK, 0.9);
+    for (let k = 0; k < 4; k++) p.seg(cx, top + 4 + k * ch * 0.2, cx, top + 6.6 + k * ch * 0.2, '#ffd27a', 1.4);
   }
-  for (const lx of [-ox + t.w * 0.14, -ox + t.w * 0.86]) lanternDot(p, lx, -oy + t.h * 0.5);
+  const hw = dw * 2 + cw * 1.2, hy = yb - ch - 5.4;
+  p.rect(x - hw / 2, hy, hw, 4.8, 0.8, '#d8402c', INK, 0.9); p.circle(x, hy + 2.4, 1.3, '#ffd27a');
+  // 门口一对大灯笼：红得足，带一圈光晕
+  const ly = yb - ch - 1, lx = dw + cw * 2.2 + t.w * 0.07, ls = Math.max(1.25, t.w / 90);
+  for (const sx of [-1, 1]) {
+    const px2 = x + sx * lx;
+    c.save(); const gl = c.createRadialGradient(px2, ly + 10, 0, px2, ly + 10, 17 * ls); gl.addColorStop(0, 'rgba(255,130,70,0.36)'); gl.addColorStop(1, 'rgba(255,130,70,0)'); c.fillStyle = gl; c.fillRect(px2 - 22 * ls, ly - 12 * ls, 44 * ls, 44 * ls); c.restore();
+    p.seg(px2, ly - 4, px2, ly + 1, INK, 1.2);
+    if (!drawFest(p, 'lantern', px2, ly, ls)) lanternDot(p, px2, ly + 6);
+  }
+  drawFest(p, 'cracker', x + dw + cw * 3.2 + t.w * 0.2, yb - ch * 0.95, Math.max(0.5, t.w / 170));
 }
 function lanternDot(p: Pen, x: number, y: number): void {
   if (drawFest(p, 'lantern', x, y - 8, 0.85)) return;

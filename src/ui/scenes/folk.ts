@@ -2,7 +2,7 @@
 // 只在界面层用，状态存在 App 上；不进存档，不影响核心规则。随机用确定性的哈希，不用 Math.random()。
 import type { Pose } from '../gfx/people';
 
-export type Role = 'work' | 'rest' | 'walk';
+export type Role = 'work' | 'rest' | 'walk' | 'stand';
 export interface Want { id: string; role: Role; sx?: number; sy?: number; sdir?: number }
 export interface Road { x: number[]; y: number[]; cum: number[]; len: number }
 export interface FolkOut { id: string; x: number; y: number; facing: number; dir: number; pose: Pose; /** 走过的总路程：按它换步，脚不滑 */ odo: number; bubble?: { text: string; who: string } }
@@ -89,7 +89,7 @@ export class FolkSim {
         tx = w.sx ?? s.x; ty = w.sy ?? s.y;
         const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy);
         if (d > 1.2) { s.x += (dx / d) * Math.min(d, 34 * dt); s.y += (dy / d) * Math.min(d, 34 * dt); s.hx = Math.abs(dx) > 0.3 ? (dx >= 0 ? 1 : -1) : s.hx; pose = 'walk'; targetFace = s.hx; }
-        else { s.x = tx; s.y = ty; pose = w.role === 'work' ? 'work' : 'rest'; targetFace = w.sdir ?? 1; s.attached = true; }
+        else { s.x = tx; s.y = ty; pose = w.role === 'work' ? 'work' : w.role === 'stand' ? 'idle' : 'rest'; targetFace = w.sdir ?? 1; s.attached = true; }
       }
       // 转身：朝向连续变化，经过 0 时人被压扁，看起来是"转过去"
       const dv = targetFace - s.facing, step = 5.5 * dt;

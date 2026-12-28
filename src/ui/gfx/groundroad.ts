@@ -37,9 +37,9 @@ function ribbon(samples: [number, number][], r: RoadDef, scale: number, narrow =
     if (i) len += Math.hypot(samples[i][0] - samples[i - 1][0], samples[i][1] - samples[i - 1][1]);
     const t = i / (n - 1);
     // 宽窄：低频起伏 ±28%；起点融入（join）渐宽渐窄；终点收成门口的圆头
-    let w = r.width * narrow * (0.78 + 0.42 * vnoise(len * 0.035, r.seed));
-    if (r.join) w *= Math.min(1, 0.35 + t * 5);
-    if (r.door) { const e = Math.min(1, (1 - t) * (r.width < 16 ? 7 : 12)); w *= 0.7 + 0.5 * Math.sqrt(Math.max(0, 1 - Math.pow(1 - Math.min(1, e), 2))) * 0.6 + (e >= 1 ? 0.0 : 0.0); if (t > 0.94) w *= 1.25; }
+    let w = r.width * narrow * (0.8 + 0.4 * vnoise(len * 0.035, r.seed));
+    if (r.join) w *= Math.min(1, 0.4 + t * 4);                       // 起点融进大路：渐宽
+    if (r.door && t > 0.86) w *= 1 + (t - 0.86) * 4.5;               // 终点在门口摊开成一小块踩实的地
     w = w * scale * 0.5;
     const wl = w * (0.88 + 0.24 * vnoise(len * 0.11 + 5, r.seed + 3)), wr = w * (0.88 + 0.24 * vnoise(len * 0.11 + 9, r.seed + 7));
     L.push([samples[i][0] - ty * wl, samples[i][1] + tx * wl]); R.push([samples[i][0] + ty * wr, samples[i][1] - tx * wr]);

@@ -7,11 +7,12 @@ import { drawFigure, drawPortraitCard } from '../gfx/people';
 import { hasFull, preload } from '../gfx/portraits';
 import { blit, sprite } from '../gfx/cache';
 import { drawLocationScene, locationFor } from '../gfx/scenes';
-import { bgState, drawBgCover, sceneryVersion } from '../gfx/scenery';
+import { bgState, drawBgCover, drawFest, sceneryVersion } from '../gfx/scenery';
 import { townEnv } from './town';
 import { INK, Pen } from '../gfx/pen';
 import { C, type Ui } from '../ui';
 import { drawPlaque, paperPanel, titleTag } from './widgets';
+import { fireworks, glow, lanternString } from '../gfx/festival';
 
 export interface StoryView {
   def: StoryDef;
@@ -40,10 +41,21 @@ export function drawStoryModal(app: App, ui: Ui, v: StoryView): void {
   const who = RESIDENTS.find((q) => v.def.id.includes(q.id)) ?? RESIDENTS.find((q) => st.residents[q.id]?.present && head.includes(q.name));
   if (who) preload(who.id);
   // 背景：对应地点的场景（没有说话人又猜不出地点时，退回压暗的界面）
-  const loc = locationFor(who?.id, v.def.title, v.pages.join(''));
+  const festNight = app.spring;     // 春节：夜里的街（靛蓝的天 + 暖光 + 灯笼 + 烟花），不是一层灰
+  const loc = locationFor(who?.id, v.def.title, v.pages.join('')) ?? (festNight ? 'street' : null);
   if (loc) {
     const bs = bgState(loc);
-    if (bs === 'ready' && drawBgCover(ui.ctx, loc, 0, 0, LW, app.LH, 0.5, app.wide ? 0.4 : 0.5)) ui.rect(0, 0, LW, app.LH, 'rgba(20,14,8,0.06)');
+    if (bs === 'ready' && drawBgCover(ui.ctx, loc, 0, 0, LW, app.LH, 0.5, app.wide ? 0.4 : 0.5)) {
+      if (festNight) {
+        // 天色压成深靛蓝（上浓下淡，人和近处保持原色），再点上灯笼的暖光
+        const c = ui.ctx, g = c.createLinearGradient(0, 0, 0, app.LH); g.addColorStop(0, 'rgba(16,22,110,0.5)'); g.addColorStop(0.5, 'rgba(34,40,130,0.12)'); g.addColorStop(1, 'rgba(255,150,70,0.1)');
+        c.fillStyle = g; c.fillRect(0, 0, LW, app.LH);
+        const fp = new Pen(c); lanternString(fp, -6, LW + 6, 36 + app.safeTop, app.t, Math.max(6, Math.round(LW / 60)));
+        for (const [gx, gy] of [[LW * 0.12, app.LH * 0.55], [LW * 0.88, app.LH * 0.5], [LW * 0.5, app.LH * 0.42]]) glow(fp, gx, gy, 70, 0.22 + 0.04 * Math.sin(app.t * 3 + gx));
+        for (const sx of [-1, 1]) { const lx = sx < 0 ? 26 : LW - 26, ly = 78 + app.safeTop; glow(fp, lx, ly + 16, 46, 0.5); drawFest(fp, 'lantern', lx, ly, 2.0 + Math.sin(app.t * 1.6 + sx) * 0.03); }
+        fireworks(fp, 20, LW - 20, 56 + app.safeTop, app.LH * 0.34, app.t, 3);
+      } else ui.rect(0, 0, LW, app.LH, 'rgba(20,14,8,0.06)');
+    }
     else if (bs === 'loading') ui.rect(0, 0, LW, app.LH, '#2c3a30');
     else {     // 这个地点没有手绘背景：退回代码画的场景
       const env = townEnv(app);

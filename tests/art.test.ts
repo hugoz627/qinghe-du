@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { normalizeManifest, manifestFiles, pickExpr, framesFor, walkPhase } from '../src/ui/gfx/artManifest';
 import { normalizeScenery, sceneryRoles, seasonSetFor, tierIndex } from '../src/ui/gfx/sceneryManifest';
+import { readFileSync } from 'node:fs';
+import { tileGeom, MAP_W, MAP_H, sampleRoad, mainRoadPts, fogY } from '../src/ui/gfx/townmap';
+import { sampleDense } from '../src/ui/gfx/groundroad';
+import { festActorWants, festActors } from '../src/ui/scenes/festtown';
+import { neighbors } from '../src/core/state';
 import { FolkSim, makeRoad, roadAt, type Want } from '../src/ui/scenes/folk';
 
 describe('人物插画清单', () => {
@@ -107,4 +112,53 @@ describe('场景插画清单', () => {
     expect(seasonSetFor(m, 1, true)).toEqual({ set: 'winter', native: true });          // 春节用冬套
     expect(seasonSetFor(m, 2, false)).toEqual({ set: 'base', native: false });          // 没有秋套：春夏套叠秋色
   });
+});
+
+describe('小镇布局：聚落式摆放，地块规则不变', () => {
+  const gx0 = 0, g = (i: number) => tileGeom(i, gx0);
+  it('30 块地全在地图里，不重叠，上下左右的邻居离得不远（相邻加成在画面上看得懂）', () => {
+    const all = [...Array(30).keys()].map(g);
+    for (const a of all) { expect(a.cx).toBeGreaterThan(20); expect(a.cx).toBeLessThan(MAP_W - 20); expect(a.base).toBeGreaterThan(150); expect(a.base).toBeLessThan(MAP_H); }
+    for (let i = 0; i < 30; i++) for (let j = i + 1; j < 30; j++) expect(Math.hypot(g(i).cx - g(j).cx, g(i).base - g(j).base)).toBeGreaterThan(48);
+    for (let i = 0; i < 30; i++) for (const j of neighbors(i)) { const d = Math.hypot(g(i).cx - g(j).cx, g(i).base - g(j).base); expect(d).toBeGreaterThan(54); expect(d).toBeLessThan(150); }
+  });
+  it('不是整齐的行列：同一行的落脚高度各不相同，同一列的 x 也在晃', () => {
+    for (let r = 0; r < 6; r++) { const ys = new Set([0, 1, 2, 3, 4].map((c) => g(r * 5 + c).base)); expect(ys.size).toBeGreaterThanOrEqual(4); }
+    for (let c = 0; c < 5; c++) { const xs = new Set([0, 1, 2, 3, 4, 5].map((r) => Math.round(g(r * 5 + c).cx))); expect(xs.size).toBeGreaterThanOrEqual(4); }
+  });
+  it('行的开放顺序不变：靠前的行在上、靠后的在下，雾线在第 rows 行之上', () => {
+    for (let r = 0; r < 5; r++) { const top = Math.min(...[0, 1, 2, 3, 4].map((c) => g((r + 1) * 5 + c).base)), bot = Math.max(...[0, 1, 2, 3, 4].map((c) => g(r * 5 + c).base)); expect(top).toBeGreaterThan(bot - 40); }
+    for (let rows = 1; rows < 6; rows++) expect(fogY(rows)).toBeLessThan(Math.min(...[0, 1, 2, 3, 4].map((c) => g(rows * 5 + c).base)));
+  });
+  it('主街采样点沿路连续、从港湾一路到底', () => {
+    const pts = sampleRoad(mainRoadPts(0, 76, MAP_H));
+    expect(pts[0][1]).toBeLessThan(160); expect(pts[pts.length - 1][1]).toBeGreaterThan(MAP_H - 40);
+    for (let i = 1; i < pts.length; i++) expect(Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])).toBeLessThan(14);
+  });
+  it('sampleDense 两端落在端点上', () => { const s = sampleDense([[0, 0], [50, 0], [50, 50]], 4); expect(s[0]).toEqual([0, 0]); expect(s[s.length - 1]).toEqual([50, 50]); });
+});
+
+describe('逐座标定的门（春联、灯笼、人站的位置）', () => {
+  const doors = JSON.parse(readFileSync('art/scenery/doors.json', 'utf8')) as Record<string, number[][]>;
+  const man = JSON.parse(readFileSync('art/scenery/manifest.json', 'utf8')) as { buildings: Record<string, { tiers: { door: number[]; couplets: boolean }[] }> };
+  const IDS = ['house', 'granary', 'canal', 'shed', 'weir', 'market', 'dock', 'mill', 'brewery', 'loom', 'teahouse', 'apothecary', 'school', 'temple'];
+  it('14 种建筑 × 三档都标定过，数值合理，清单里的门与标定表一致，且都贴春联', () => {
+    for (const id of IDS) {
+      expect(doors[id], id).toHaveLength(3);
+      doors[id].forEach((d, i) => { expect(d[0]).toBeGreaterThan(0.1); expect(d[0]).toBeLessThan(0.9); expect(d[1]).toBeGreaterThan(0.25); expect(d[1]).toBeLessThan(0.9); expect(d[2]).toBeGreaterThan(0.06); expect(d[2]).toBeLessThan(0.4); expect(man.buildings[id].tiers[i].door, `${id}-${i}`).toEqual(d); expect(man.buildings[id].tiers[i].couplets).toBe(true); });
+    }
+  });
+});
+
+describe('春节街上的人', () => {
+  const door = { i: 0, x: 100, y: 200, w: 80, id: 'house', L: 3 };
+  it('有人贴春联、有人放鞭炮、有人提着红盒子走亲戚', () => {
+    const w = festActorWants(['tianbo', 'ashi', 'liu', 'qin', 'guanshi'], [door], 28, 200, 350);
+    const kinds = [...festActors().values()];
+    expect(kinds).toContain('paste'); expect(kinds).toContain('cracker'); expect(kinds).toContain('gift');
+    expect(festActors().get('guanshi')).toBe('paste'); expect(festActors().get('ashi')).toBe('cracker');
+    expect(w.get('ashi')?.role).toBe('stand'); expect(w.get('guanshi')?.role).toBe('work');
+    expect(festActors().get('tianbo')).toBe('gift'); expect(festActors().get('liu')).toBe('gift');
+  });
+  it('没有这些人的时候不报错、不乱派', () => { const w = festActorWants(['hantie'], [], 28, 200, 350); expect(w.size).toBe(0); expect(festActors().get('hantie')).toBe('gift'); });
 });

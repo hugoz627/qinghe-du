@@ -160,3 +160,26 @@ test('插画：建筑图与背景图都加载成功（缺图时游戏仍能玩�
   await expect.poll(async () => { const a = await art(); return a.house && a.brewery; }, { timeout: 15000 }).toBe(true);
   expect((await art()).bgField).not.toBe('failed');
 });
+
+test('小镇：地图可以上下拖动，拖动不会误点建筑；轻点才选中', async ({ page }) => {
+  await click(page, 'title:new-formal'); await skipIntro(page);
+  await page.evaluate(() => { (window as unknown as { __qinghe: { app: { paused: boolean } } }).__qinghe.app.paused = true; });
+  await click(page, 'tab:town');
+  await page.waitForTimeout(300);
+  const sel = () => page.evaluate(() => (window as unknown as { __qinghe: { app: { sel: { tile: number } } } }).__qinghe.app.sel.tile);
+  const tile = () => buttons(page).then((bs) => bs.find((b) => b.id === 'tile:0')!);
+  const t0 = await tile();
+  expect(t0).toBeTruthy();
+  // 拖动：从一块空地上按下，往上拖 90 像素再抬起 —— 地图跟着动，什么都没选中
+  await page.mouse.move(t0.cx, t0.cy); await page.mouse.down();
+  for (let i = 1; i <= 6; i++) { await page.mouse.move(t0.cx, t0.cy - i * 15); await page.waitForTimeout(20); }
+  await page.mouse.up(); await page.waitForTimeout(250);
+  expect(await sel()).toBe(-1);
+  const t1 = await buttons(page).then((bs) => bs.find((b) => b.id === 'tile:0'));
+  if (t1) expect(t1.cy).toBeLessThan(t0.cy - 40);            // 地图确实滚上去了（那一块地跟着上移或已出画）
+  // 轻点：点第一块地（先滚回顶）
+  await page.mouse.move(200, 300); await page.mouse.wheel(0, -600); await page.waitForTimeout(300);
+  const t2 = await tile();
+  await page.mouse.click(t2.cx, t2.cy); await page.waitForTimeout(200);
+  expect(await sel()).toBe(0);
+});

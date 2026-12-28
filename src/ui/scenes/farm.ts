@@ -18,7 +18,7 @@ import { drawField, drawWild, FIELD } from '../gfx/field';
 import { cropSprite } from '../gfx/scenery';
 import { drawCanal, drawFarmBg, drawFarmLive, drawFly, drop, glint } from '../gfx/farmscape';
 import { drawFigure } from '../gfx/people';
-import { bigMoon, fireworks, glow, kite, lanternString, mugwort, nightWash } from '../gfx/festival';
+import { bigMoon, fireworks, glow, kite, lanternString, mugwort } from '../gfx/festival';
 import { INK, Pen } from '../gfx/pen';
 import { GOLD } from '../gfx/palette';
 import { C, type Rect, type Ui } from '../ui';
@@ -133,8 +133,8 @@ export function drawFarm(app: App, ui: Ui, r: Rect): void {
   // 节庆装扮
   if (app.decor) {
     const d = app.decor, t = app.t, top = r.y, bot = gy + gh + 8, hb = r.y + SB - 10;
-    if (d === 'spring') { nightWash(pen, 0, top, LW, bot - top, 0.22, '30,44,120'); glow(pen, 58, hb - 16, 48, 0.58); glow(pen, LW - 64, hb - 16, 48, 0.58); lanternString(pen, 8, LW - 8, top + SB - 30, t, 9); fireworks(pen, 24, LW - 24, top + 4, top + SB - 20, t, 3); }
-    else if (d === 'zhongqiu') { nightWash(pen, 0, top, LW, bot - top, 0.12, '34,50,130'); glow(pen, LW * 0.7, top + 34, 200, 0.2, '210,230,255'); bigMoon(pen, LW * 0.7, top + 34, 18); glow(pen, 58, hb - 16, 36, 0.36); lanternString(pen, 8, LW - 8, top + SB - 30, t, 7, true); }
+    if (d === 'spring') { glow(pen, 58, hb - 14, 38, 0.46); glow(pen, LW - 64, hb - 14, 38, 0.46); lanternString(pen, 8, LW - 8, top + SB - 30, t, 9); fireworks(pen, 24, LW - 24, top + 4, top + Math.max(SB - 8, 90), t, 3); }   // 夜色在背景（天、山）里，田和作物保持原色，不罩灰
+    else if (d === 'zhongqiu') { glow(pen, LW * 0.7, top + 34, 200, 0.2, '210,230,255'); bigMoon(pen, LW * 0.7, top + 34, 18); glow(pen, 58, hb - 16, 36, 0.36); lanternString(pen, 8, LW - 8, top + SB - 30, t, 7, true); }
     else if (d === 'qingming') { pen.rect(0, top, LW, bot - top, 0, 'rgba(176,230,186,0.14)'); kite(pen, LW * 0.3, top + 34 + Math.sin(t) * 4, t, '#ef6a5a', LW * 0.3 - 20, top + SB); kite(pen, LW * 0.68, top + 28 + Math.sin(t + 1) * 4, t, '#4f9ad0', LW * 0.68 + 24, top + SB); }
     else if (d === 'duanwu') { mugwort(pen, 78, hb); mugwort(pen, LW - 44, hb); mugwort(pen, gx - 4, gy + 20); }
   }

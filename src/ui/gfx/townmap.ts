@@ -2,6 +2,7 @@
 import { TOWN_COLS, TOWN_ROWS } from '../../core/data/buildings';
 import { INK, Pen, rng, tone, rgba as rgbaOf } from './pen';
 import { groundImage, tileGround } from './scenery';
+import { vignette } from './festival';
 import { drawGroundRoads, sampleDense, type RoadDef } from './groundroad';
 import { SEASON, pal } from './palette';
 import { bamboo, bridge, cloud, fenceRun, flowers, grassTuft, hills, lampPost, mist, ripple, river, rock, sky, tree, well, type Env, reeds } from './landscape';
@@ -16,9 +17,9 @@ export const WELL_Y = 352;
 
 /** 渡口聚落的布局：地块编号（行 × 5 + 列）、相邻关系、存档都不变，只有显示坐标按聚落来排——
  *  左边一簇（0-2 列）挨得近，主街从码头往南弯，右边一簇（3-4 列）疏一些；行与行之间前后错落。 */
-const FX = [50, 114, 176, 252, 330];
-const JX = [[-8, 6, -2, 10, -6], [12, -6, 8, -8, 6], [-4, 8, -10, 4, -8], [8, -8, 6, -10, 8], [-10, 4, -4, 8, -6], [6, -8, 8, -4, 4]];
-const JY = [[10, -4, 16, -8, 6], [-2, 12, -10, 14, -8], [8, -10, 6, -8, 12], [-8, 10, -12, 6, -6], [12, -8, 8, -14, 10], [-6, 8, -6, 12, -4]];
+const FX = [46, 120, 190, 262, 336];
+const JX = [[-4, 4, -8, 8, -6], [8, -4, 8, -8, 6], [-4, 6, -10, 4, -8], [6, -4, 6, -10, 8], [-6, 4, -4, 8, -6], [4, -6, 8, -4, 4]];
+const JY = [[12, -8, 20, -12, 8], [-6, 18, -14, 20, -10], [12, -14, 8, -12, 18], [-12, 14, -18, 10, -8], [16, -12, 10, -20, 14], [-8, 12, -10, 16, -6]];
 /** 地块 i 的落脚点（地图坐标）。gx0 是布局区左缘，px/PX 是横向拉伸倍数。 */
 export function tileGeom(i: number, gx0: number, px = PX): { cx: number; base: number; col: number; row: number } {
   const col = i % TOWN_COLS, row = Math.floor(i / TOWN_COLS), kx = px / PX;
@@ -45,7 +46,7 @@ export function harborX(gx0: number, px = PX): number { return gx0 + 205 * (px /
 export interface Door { i: number; x: number; y: number; w: number; id: string; L: number }
 
 /** 静态底图：天、山、江、港湾、地面、路、院落、固定小品。 */
-export function drawTownBg(p: Pen, W: number, H: number, e: Env, PX = 76, gridW = W, doors: Door[] = []): void {
+export function drawTownBg(p: Pen, W: number, H: number, e: Env, PX = 76, gridW = W, doors: Door[] = [], extra?: (p: Pen) => void): void {
   const se = pal(e);
   const gx0 = gridX0(gridW, PX), kx = PX / 76;
   sky(p, 0, 0, W, 90, e, 0);
@@ -72,7 +73,7 @@ export function drawTownBg(p: Pen, W: number, H: number, e: Env, PX = 76, gridW 
   for (const d of doors) yardPatch(p, d, e);
   // 道路：主街 + 只通到门口的支路，全部是铺在地上的土路 / 石板，没有描边
   const main = mainRoadPts(gx0, PX, H), ms = sampleRoad(main);
-  const roads: RoadDef[] = [{ pts: main, width: 22, seed: 200, stone: 0.62 }];
+  const roads: RoadDef[] = [{ pts: main, width: 30, seed: 200, stone: 0.62 }];
   const byI = new Map(doors.map((d) => [d.i, d] as const));
   for (const d of doors) {
     const col = d.i % TOWN_COLS, f: [number, number] = [d.x, d.y + 1];
@@ -81,7 +82,7 @@ export function drawTownBg(p: Pen, W: number, H: number, e: Env, PX = 76, gridW 
     if (col === 2 || col === 3 || !nb) from = [roadXAt(ms, f[1] - 4), f[1] - 4];
     else from = [nb.x, nb.y + 3];
     const mid: [number, number] = [(from[0] + f[0]) / 2 + (d.i % 3 - 1) * 5, Math.max(from[1], f[1]) + 6 + (d.i % 4) * 2];
-    roads.push({ pts: [from, mid, f], width: 11 + (d.id === 'dock' || d.id === 'market' ? 3 : 0), seed: 300 + d.i, door: true, join: true });
+    roads.push({ pts: [from, mid, f], width: 15 + (d.id === 'dock' || d.id === 'market' ? 3 : 0), seed: 300 + d.i, door: true, join: true });
   }
   drawGroundRoads(p, roads, e);
   // 路心的小广场与水井（主街的第二个弯）：一块不规则的石板地
@@ -98,6 +99,9 @@ export function drawTownBg(p: Pen, W: number, H: number, e: Env, PX = 76, gridW 
   void dk;
   // 小桥：左岸水渠上
   bridge(p, 0, 436, 24);
+  // 夜（春节、中秋）：四周压暗的暗角——只压远处的地和水，房子和人是后画的，保持原色
+  if (e.festive || e.moon) vignette(p.c, 0, gTop, W, H - gTop, e.festive ? '14,24,108' : '20,30,110', e.festive ? 0.46 : 0.24);
+  extra?.(p);       // 节庆里不动的那部分（暖光、艾草、月亮……）画在暗角之后，不被压暗
 }
 /** 一块不规则的石板地（填石板纹理，边缘用外圈渐隐） */
 function fillBlob(p: Pen, pts: [number, number][], e: Env): void {

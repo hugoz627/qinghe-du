@@ -126,6 +126,27 @@ if (want('style2')) {
   await talk('tianbo_demo', '谷穗', ['田伯捻着一穗粟，对着光看了又看。「今年的粒子饱，」他说，「就是水跟得慢了点。」'], '好'); await page.waitForTimeout(900); await shot(page, 'story-tianbo-390');
   await ctx.close();
 }
+if (want('v4')) {
+  const { ctx, page } = await open({ width: 390, height: 844 }, 2);
+  await setup(page, { day: 90, tab: 'town' });
+  await page.evaluate(() => { const a = window.__qinghe.app; a.decorForce = 'spring'; });
+  await page.waitForTimeout(900); await shot(page, 'v4-spring-390');
+  // 拖动地图：滚到底再看
+  const b0 = await page.evaluate(() => ({ y: 300 }));
+  await page.mouse.move(195, 420); await page.mouse.wheel(0, 260); await page.waitForTimeout(500); await shot(page, 'v4-spring-390-scrolled');
+  await page.evaluate(() => { const a = window.__qinghe.app; a.decorForce = 'spring'; a.openStory({ id: 'x_demo', title: '年夜', pages: ['除夕的钟声还没响，街上的灯笼一盏接一盏亮了起来。'], choices: [{ id: 'ok', label: '好', effects: [], result: '' }] }, () => ''); });
+  await page.waitForTimeout(900); await shot(page, 'v4-spring-story-390');
+  await page.evaluate(() => { const a = window.__qinghe.app; a.story = null; a.tab = 'farm'; }); await page.waitForTimeout(700); await shot(page, 'v4-spring-farm-390');
+  for (const [name, w, h, safe] of [['375', 375, 667, false], ['safe', 390, 844, true]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.evaluate((safe) => { const a = window.__qinghe.app; const o = a.plat.screen.bind(a.plat); a.plat.screen = () => ({ ...o(), safeTop: safe ? 47 : 0, safeBottom: safe ? 34 : 0 }); a.resize(); a.tab = 'town'; }, safe);
+    await page.waitForTimeout(800); await shot(page, `v4-spring-${name}`);
+  }
+  await ctx.close();
+  const w = await open({ width: 1280, height: 800 }, 1);
+  await setup(w.page, { day: 30, tab: 'town' }); await shot(w.page, 'v4-town-1280');
+  await w.page.evaluate(() => { window.__qinghe.app.decorForce = 'spring'; }); await w.page.waitForTimeout(900); await shot(w.page, 'v4-spring-1280'); await w.ctx.close();
+}
 if (want('seasons')) {
   const { ctx, page } = await open({ width: 390, height: 844 }, 2);
   await setup(page, { day: 30, tab: 'town' });
